@@ -23,6 +23,8 @@
     <None Remove="Views\CartoesCreditoPage.xaml" />
     <None Remove="Views\ContasPRBaixaWindow.xaml" />
     <None Remove="Views\FluxoCaixaPage.xaml" />
+    <None Remove="Views\LancamentoCartaoEditWindow.xaml" />
+    <None Remove="Views\LancamentosCartaoPage.xaml" />
     <None Remove="Views\OrcamentoEditWindow.xaml" />
     <None Remove="Views\OrcamentosPage.xaml" />
     <None Remove="Views\SobrePage.xaml" />
@@ -112,6 +114,18 @@
     <Content Update="Assets\AppIcon.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Update="Views\LancamentoCartaoEditWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Update="Views\LancamentosCartaoPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
   </ItemGroup>
 
   <ItemGroup>

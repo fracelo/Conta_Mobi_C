@@ -557,6 +557,13 @@ namespace ContaMobi
                     MainContentFrame.Visibility = Visibility.Visible;
                     MainContentFrame.Navigate(typeof(LancamentosPage));
                 }
+                else if (modulo == "MOV_LANCAMENTOS_CARTAO" || modulo == "LANCAMENTOS_CARTAO")
+                {
+                    TxtModuloAtual.Text = "> MODULO: LANCAMENTOS EM CARTOES DE CREDITO";
+                    PainelDashboard.Visibility = Visibility.Collapsed;
+                    MainContentFrame.Visibility = Visibility.Visible;
+                    MainContentFrame.Navigate(typeof(LancamentosCartaoPage));
+                }
                 else if (modulo == "MOV_PAGAR" || modulo == "PAGAR")
                 {
                     PainelDashboard.Visibility = Visibility.Collapsed;
@@ -582,7 +589,6 @@ namespace ContaMobi
                     MainContentFrame.Visibility = Visibility.Visible;
                     MainContentFrame.Navigate(typeof(FluxoCaixaPage));
                 }
-
                 else if (modulo == "SOBRE")
                 {
                     TxtModuloAtual.Text = "> MODULO: SOBRE O SISTEMA & ASSINATURA";
@@ -590,7 +596,6 @@ namespace ContaMobi
                     MainContentFrame.Visibility = Visibility.Visible;
                     MainContentFrame.Navigate(typeof(SobrePage));
                 }
-
                 else
                 {
                     PainelDashboard.Visibility = Visibility.Collapsed;

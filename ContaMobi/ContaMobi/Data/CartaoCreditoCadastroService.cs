@@ -48,6 +48,8 @@ namespace ContaMobi.Data
                     dia_vencimento INTEGER NOT NULL DEFAULT 10,
                     limite_total TEXT NOT NULL DEFAULT '0.0',
                     limite_atual TEXT NOT NULL DEFAULT '0.0',
+                    taxa_juros_rotativo NUMERIC(15, 4) NOT NULL DEFAULT 0.0000,
+                    tipo_taxa_juros TEXT NOT NULL DEFAULT 'M',
                     cor_hex TEXT NOT NULL DEFAULT '#008552',
                     ativo INTEGER NOT NULL DEFAULT 1,
                     criado_em TEXT NULL,
@@ -105,6 +107,9 @@ namespace ContaMobi.Data
                 CREATE INDEX IF NOT EXISTS idx_lancamentos_cartao_fatura ON lancamentos_cartao (faturauuid);
                 CREATE INDEX IF NOT EXISTS idx_lancamentos_cartao_grupo ON lancamentos_cartao (grupo_parcelamento_uuid);
             ");
+
+            // Garante que tabelas antigas recebam as colunas novas (taxa_juros_rotativo / tipo_taxa_juros)
+            db.GarantirColunasAtualizadas();
 
             // Garante carga inicial das bandeiras padrão caso a tabela ainda esteja vazia
             if (!db.Bandeiras.AsNoTracking().Any())
@@ -221,6 +226,11 @@ namespace ContaMobi.Data
             using var db = new AppDbContext();
 
             decimal limiteTotal = Math.Max(0m, dados.LimiteTotal);
+            decimal taxaJuros = Math.Max(0m, dados.TaxaJurosRotativo);
+            string tipoTaxa = string.Equals(dados.TipoTaxaJuros, "A", StringComparison.OrdinalIgnoreCase)
+                ? "A"
+                : "M";
+
             string? ultimosDigitos = string.IsNullOrWhiteSpace(dados.UltimosDigitos)
                 ? null
                 : dados.UltimosDigitos.Trim();
@@ -246,6 +256,8 @@ namespace ContaMobi.Data
                     DiaVencimento = Math.Clamp(dados.DiaVencimento, 1, 31),
                     LimiteTotal = limiteTotal,
                     LimiteAtual = limiteTotal,
+                    TaxaJurosRotativo = taxaJuros,
+                    TipoTaxaJuros = tipoTaxa,
                     CorHex = corHex,
                     Ativo = dados.Ativo,
                     CriadoEm = DateTime.UtcNow,
@@ -272,6 +284,8 @@ namespace ContaMobi.Data
                 existente.DiaVencimento = Math.Clamp(dados.DiaVencimento, 1, 31);
                 existente.LimiteTotal = limiteTotal;
                 existente.LimiteAtual = novoLimiteAtual;
+                existente.TaxaJurosRotativo = taxaJuros;
+                existente.TipoTaxaJuros = tipoTaxa;
                 existente.CorHex = corHex;
                 existente.Ativo = dados.Ativo;
                 existente.UpdatedAt = DateTime.UtcNow;

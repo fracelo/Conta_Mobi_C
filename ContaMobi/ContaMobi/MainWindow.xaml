@@ -83,6 +83,8 @@
                             <TextBlock Text="&gt; MOVIMENTO" FontSize="11" FontWeight="Bold" Foreground="#00AA44" Margin="4,8,0,2"/>
                             <Button Content="  - Lancamento Contas" Click="MenuButton_Click" Tag="MOV_LANCAMENTOS"
                                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Height="30"/>
+                            <Button x:Name="BtnNavLancamentosCartao" Content="  - Lancamento Cartoes" Click="MenuButton_Click" Tag="MOV_LANCAMENTOS_CARTAO"
+                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Height="30"/>
                             <Button x:Name="BtnNavReceber" Content="  - Contas a Receber" Click="MenuButton_Click" Tag="MOV_RECEBER"
                                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Height="30"/>
                             <Button x:Name="BtnNavPagar" Content="  - Contas a Pagar" Click="MenuButton_Click" Tag="MOV_PAGAR"
