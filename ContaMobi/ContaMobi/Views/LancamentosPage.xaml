@@ -31,6 +31,18 @@
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                     <Button
+                        x:Name="BtnExtratoPdf"
+                        Content="[PDF] EXTRATO (F6)"
+                        Click="BtnExtratoPdf_Click"
+                        Background="#1A1504"
+                        Foreground="#FFCC00"
+                        BorderBrush="#FFCC00"
+                        BorderThickness="1"
+                        Height="34"
+                        Padding="14,0"
+                        FontWeight="Bold" />
+
+                    <Button
                         x:Name="BtnTransferencia"
                         Content="[↔] TRANSFERENCIA (F4)"
                         Click="BtnTransferencia_Click"
@@ -226,7 +238,7 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-                <TextBlock Text="&gt; [F2]: INCLUIR LANCAMENTOS | [F4]: TRANSFERENCIA | [DEL]: EXCLUIR SELECIONADO" FontSize="11" Foreground="#00AA44"/>
+                <TextBlock Text="&gt; [F2]: INCLUIR | [F4]: TRANSFERENCIA | [F6]: EXTRATO PDF | [DEL]: EXCLUIR" FontSize="11" Foreground="#00AA44"/>
                 <TextBlock x:Name="TxtTotalRegistros" Text="REGISTROS: 0" FontSize="11" Foreground="#00FF66" FontWeight="SemiBold"/>
             </StackPanel>
 

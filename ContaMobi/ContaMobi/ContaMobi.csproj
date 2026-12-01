@@ -32,6 +32,7 @@
     <None Remove="Views\OrcamentosPage.xaml" />
     <None Remove="Views\SobrePage.xaml" />
     <None Remove="Views\TransferenciaWindow.xaml" />
+    <None Remove="Views\VisualizadorPdfPage.xaml" />
   </ItemGroup>
 
   <ItemGroup>
@@ -117,6 +118,12 @@
     <Content Update="Assets\AppIcon.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Update="Views\VisualizadorPdfPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
   </ItemGroup>
 
   <ItemGroup>

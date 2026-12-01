@@ -535,6 +535,10 @@ namespace ContaMobi
                     PainelDashboard.Visibility = Visibility.Visible;
                     CarregarResumoInicial();
                 }
+                    if (MainContentFrame.Content is VisualizadorPdfPage)
+                    {
+                        MainContentFrame.Content = null;
+                    }
                 else if (modulo == "CAD_BANCOS" || modulo == "BANCOS")
                 {
                     PainelDashboard.Visibility = Visibility.Collapsed;

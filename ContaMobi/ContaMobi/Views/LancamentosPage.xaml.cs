@@ -5,8 +5,10 @@ using Microsoft.EntityFrameworkCore;
 using ContaMobi.Data;
 using ContaMobi.Helpers;
 using ContaMobi.Models;
+using ContaMobi.Services;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using Windows.System;
@@ -18,6 +20,16 @@ namespace ContaMobi.Views
         private readonly CultureInfo _cultura = new("pt-BR");
         private readonly HashSet<string> _lancamentosConferidos = new(StringComparer.OrdinalIgnoreCase);
         private bool _formatandoData = false;
+
+        // Estado atual da consulta para gerar o PDF fiel aos filtros da tela
+        private List<LancamentoConta> _ultimosLancamentos = new();
+        private decimal _ultimoSaldoAnterior = 0m;
+        private decimal _ultimoSaldoFinal = 0m;
+        private DateTime _ultimaDataInicio = DateTime.Today;
+        private DateTime _ultimaDataFim = DateTime.Today;
+        private string _ultimaContaNome = "TODAS AS CONTAS CORRENTES";
+        private bool _todasContasSelecionadas = true;
+        private string _ultimoFiltroDocumento = string.Empty;
 
         public LancamentosPage()
         {
@@ -146,7 +158,9 @@ namespace ContaMobi.Views
                 dtFim = dtIni;
             }
 
-            string? contaUuid = (CboFiltroConta.SelectedItem as ComboBoxItem)?.Tag?.ToString();
+            var itemContaSel = CboFiltroConta.SelectedItem as ComboBoxItem;
+            string? contaUuid = itemContaSel?.Tag?.ToString();
+            string nomeContaSel = itemContaSel?.Content?.ToString() ?? "TODAS AS CONTAS CORRENTES";
             string filtroDoc = (TxtFiltroDocumento?.Text ?? string.Empty).Trim();
 
             try
@@ -174,6 +188,16 @@ namespace ContaMobi.Views
                     }
                 }
 
+                // Guarda o snapshot atual para exportação em PDF
+                _ultimosLancamentos = listaExibicao;
+                _ultimoSaldoAnterior = resultado.SaldoAnterior;
+                _ultimoSaldoFinal = resultado.SaldoFinal;
+                _ultimaDataInicio = dtIni;
+                _ultimaDataFim = dtFim;
+                _ultimaContaNome = nomeContaSel;
+                _todasContasSelecionadas = string.IsNullOrWhiteSpace(contaUuid);
+                _ultimoFiltroDocumento = filtroDoc;
+
                 ListaLancamentos.ItemsSource = listaExibicao;
                 TxtSaldoAnterior.Text = $"Saldo Anterior..: {resultado.SaldoAnterior.ToString("C2", _cultura)}";
                 TxtSaldoFinal.Text = $"Saldo Final..: {resultado.SaldoFinal.ToString("C2", _cultura)}";
@@ -184,6 +208,47 @@ namespace ContaMobi.Views
             catch (Exception ex)
             {
                 TxtResumoPeriodo.Text = $"ERRO AO CARREGAR EXTRATO: {ex.Message}";
+            }
+        }
+
+        private async void BtnExtratoPdf_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                CarregarExtrato();
+
+                var parametrosExtrato = new ParametrosExtratoPdf
+                {
+                    NomeConta = _ultimaContaNome,
+                    ExibirColunaConta = _todasContasSelecionadas,
+                    DataInicio = _ultimaDataInicio,
+                    DataFim = _ultimaDataFim,
+                    FiltroDocumento = _ultimoFiltroDocumento,
+                    SaldoAnterior = _ultimoSaldoAnterior,
+                    SaldoFinal = _ultimoSaldoFinal,
+                    Lancamentos = _ultimosLancamentos
+                };
+
+                string caminhoTempPdf = ExtratoPdfService.GerarExtratoPdf(parametrosExtrato);
+
+                Frame.Navigate(typeof(VisualizadorPdfPage), new ParametrosVisualizadorPdf
+                {
+                    Titulo = "EXTRATO",
+                    Subtitulo = $"{_ultimaContaNome} | Periodo: {_ultimaDataInicio:dd/MM/yyyy} a {_ultimaDataFim:dd/MM/yyyy}",
+                    NomeArquivoSugerido = $"Extrato_{_ultimaDataInicio:yyyyMMdd}_{_ultimaDataFim:yyyyMMdd}",
+                    CaminhoArquivoTemp = caminhoTempPdf
+                });
+            }
+            catch (Exception ex)
+            {
+                var erro = new ContentDialog
+                {
+                    Title = "ERRO AO GERAR EXTRATO PDF",
+                    Content = $"Nao foi possivel gerar o arquivo PDF:\n{ex.Message}",
+                    CloseButtonText = "OK",
+                    XamlRoot = this.XamlRoot
+                };
+                await erro.ShowAsync();
             }
         }
 
@@ -269,6 +334,11 @@ namespace ContaMobi.Views
             else if (e.Key == VirtualKey.F4)
             {
                 BtnTransferencia_Click(sender, new RoutedEventArgs());
+                e.Handled = true;
+            }
+            else if (e.Key == VirtualKey.F6)
+            {
+                BtnExtratoPdf_Click(sender, new RoutedEventArgs());
                 e.Handled = true;
             }
             else if (e.Key == VirtualKey.Delete && ListaLancamentos.SelectedItem is LancamentoConta selecionado)
