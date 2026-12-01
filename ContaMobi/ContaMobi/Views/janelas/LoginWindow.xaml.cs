@@ -1,6 +1,7 @@
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
+using ContaMobi.Data;
 using ContaMobi.Services;
 using System;
 using Windows.Graphics;
@@ -73,10 +74,23 @@ namespace ContaMobi
                 TxtEmail.IsEnabled = false;
                 TxtSenha.IsEnabled = false;
 
+                // Limpa qualquer referência anterior de banco antes de autenticar
+                AppDbContext.DefinirUsuarioAtual(null);
+
                 var resultado = await _licenseService.ValidarAcessoAsync(email, senha);
 
                 if (resultado.Sucesso)
                 {
+                    string? usuarioUuid = App.SupabaseClient?.Auth.CurrentUser?.Id;
+                    if (string.IsNullOrWhiteSpace(usuarioUuid))
+                    {
+                        MostrarErro("Nao foi possivel identificar o ID do usuario autenticado.");
+                        return;
+                    }
+
+                    BtnLogin.Content = "PREPARANDO BANCO...";
+                    await InicializacaoUsuarioService.PrepararAmbienteUsuarioAsync(usuarioUuid);
+
                     _loginSucesso = true;
                     MainWindow mainWindow = new MainWindow();
                     mainWindow.Activate();

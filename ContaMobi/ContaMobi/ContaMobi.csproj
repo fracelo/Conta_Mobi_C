@@ -22,6 +22,9 @@
     <None Remove="Views\CartaoCreditoEditWindow.xaml" />
     <None Remove="Views\CartoesCreditoPage.xaml" />
     <None Remove="Views\ContasPRBaixaWindow.xaml" />
+    <None Remove="Views\FaturaDetalhesWindow.xaml" />
+    <None Remove="Views\FaturaPagamentoWindow.xaml" />
+    <None Remove="Views\FaturasCartaoPage.xaml" />
     <None Remove="Views\FluxoCaixaPage.xaml" />
     <None Remove="Views\LancamentoCartaoEditWindow.xaml" />
     <None Remove="Views\LancamentosCartaoPage.xaml" />
@@ -114,6 +117,24 @@
     <Content Update="Assets\AppIcon.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Update="Views\FaturaPagamentoWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Update="Views\FaturaDetalhesWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Update="Views\FaturasCartaoPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
   </ItemGroup>
 
   <ItemGroup>

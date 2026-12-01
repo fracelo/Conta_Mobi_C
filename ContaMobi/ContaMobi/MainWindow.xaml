@@ -85,6 +85,8 @@
                                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Height="30"/>
                             <Button x:Name="BtnNavLancamentosCartao" Content="  - Lancamento Cartoes" Click="MenuButton_Click" Tag="MOV_LANCAMENTOS_CARTAO"
                                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Height="30"/>
+                            <Button x:Name="BtnNavFaturasCartao" Content="  - Faturas Cartoes" Click="MenuButton_Click" Tag="MOV_FATURAS_CARTAO"
+                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Height="30"/>
                             <Button x:Name="BtnNavReceber" Content="  - Contas a Receber" Click="MenuButton_Click" Tag="MOV_RECEBER"
                                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Height="30"/>
                             <Button x:Name="BtnNavPagar" Content="  - Contas a Pagar" Click="MenuButton_Click" Tag="MOV_PAGAR"
@@ -159,10 +161,10 @@
                             <TextBlock x:Name="TxtStatusBanco" Text="Status do banco..." FontSize="12" Foreground="#00CC55"/>
 
                             <!-- ========================================================================= -->
-                            <!-- 1) SALDO POR CONTA CORRENTE E MÓDULO DO CARTÃO DE CRÉDITO                 -->
+                            <!-- 1) SALDO POR CONTA CORRENTE E FATURAS DE CARTÕES DE CRÉDITO               -->
                             <!-- ========================================================================= -->
                             <Border Background="#051005" BorderBrush="#3399FF" BorderThickness="1" CornerRadius="4" Padding="12,8" Margin="0,4,0,0">
-                                <TextBlock Text="[ DISPONIBILIDADE FINANCEIRA // SALDO POR CONTA E CARTÕES ]"
+                                <TextBlock Text="[ DISPONIBILIDADE FINANCEIRA // SALDO POR CONTA E FATURAS DE CARTÕES ]"
                                            FontSize="12" FontWeight="Bold" Foreground="#3399FF" />
                             </Border>
 
@@ -175,30 +177,8 @@
                                 <!-- GRÁFICO DE SALDO EM CADA CONTA CORRENTE -->
                                 <controls:GraficoPizzaControl x:Name="GraficoSaldoContas" Grid.Column="0" />
 
-                                <!-- ESPAÇO RESERVADO PARA O MÓDULO DE CARTÕES DE CRÉDITO -->
-                                <Border x:Name="ContainerGraficoCartoes"
-                                        Grid.Column="1"
-                                        Background="#030A03"
-                                        BorderBrush="#005522"
-                                        BorderThickness="1"
-                                        CornerRadius="6"
-                                        Padding="16"
-                                        MinHeight="380">
-                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
-                                        <TextBlock Text="[ CARTÕES DE CRÉDITO // MÓDULO FUTURO ]"
-                                                   FontSize="13"
-                                                   FontWeight="Bold"
-                                                   Foreground="#00CC55"
-                                                   HorizontalAlignment="Center" />
-                                        <TextBlock Text="Espaço reservado para o gráfico de faturas e limites de cartões."
-                                                   FontSize="11"
-                                                   Foreground="#008844"
-                                                   TextWrapping="Wrap"
-                                                   TextAlignment="Center"
-                                                   MaxWidth="280"
-                                                   HorizontalAlignment="Center" />
-                                    </StackPanel>
-                                </Border>
+                                <!-- GRÁFICO DE FATURAS EM ABERTO POR CARTÃO DE CRÉDITO -->
+                                <controls:GraficoPizzaControl x:Name="GraficoFaturasCartoes" Grid.Column="1" />
                             </Grid>
 
                             <!-- ========================================================================= -->

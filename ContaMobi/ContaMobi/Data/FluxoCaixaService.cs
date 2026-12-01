@@ -109,6 +109,7 @@ namespace ContaMobi.Data
         {
             ContasPRService.GarantirTabelasCriadas();
             ContasPRBaixaService.GarantirColunasBaixa();
+            CartaoCreditoCadastroService.GarantirEstruturaCartoes();
 
             DateTime hoje = DateTime.Today;
 
@@ -117,6 +118,7 @@ namespace ContaMobi.Data
             DateTime dtFim = dataFim.Date < dtIni ? dtIni : dataFim.Date;
 
             using var db = new AppDbContext();
+            CartaoCreditoMovimentoService.AtualizarStatusFaturasFechadas(db);
 
             // 1. Calcula o Saldo Realizado das Contas Correntes até o dia atual
             var contasQuery = db.ContasCorrentes.AsNoTracking();
@@ -168,7 +170,72 @@ namespace ContaMobi.Data
                 titulosQuery = titulosQuery.Where(c => c.ContaUuid == contaUuid);
             }
 
-            var todosTitulosAbertos = titulosQuery
+            var todosTitulosAbertos = titulosQuery.ToList();
+
+            // 2B. Incorpora faturas de cartão de crédito em aberto, atrasadas, atuais e futuras (SaldoFatura > 0)
+            var faturasAbertasQuery = db.FaturasCartao
+                .AsNoTracking()
+                .Include(f => f.CartaoCredito)
+                    .ThenInclude(c => c!.Bandeira)
+                .Include(f => f.CartaoCredito)
+                    .ThenInclude(c => c!.ContaCorrente)
+                .Where(f => f.StatusFatura != "PAGA" &&
+                            f.VencimentoFatura <= dtFimLimite);
+
+            if (!string.IsNullOrWhiteSpace(contaUuid))
+            {
+                faturasAbertasQuery = faturasAbertasQuery
+                    .Where(f => f.CartaoCredito != null && f.CartaoCredito.ContaUuid == contaUuid);
+            }
+
+            // Filtra SaldoFatura > 0m em memória para evitar divergência de comparação TEXT/NUMERIC no SQLite
+            var faturasParaFluxo = faturasAbertasQuery
+                .ToList()
+                .Where(f => f.SaldoFatura > 0m)
+                .ToList();
+
+            foreach (var fatura in faturasParaFluxo)
+            {
+                string comp = CartaoCreditoFaturaService.FormatarCompetenciaMMYYYY(fatura.MesAnoFatura);
+                string nomeCartao = fatura.CartaoCredito?.NomeExibicao ?? "CARTAO DE CREDITO";
+                string statusTag = fatura.VencimentoFatura.Date < hoje
+                    ? "ATRASADA"
+                    : fatura.StatusFatura;
+
+                todosTitulosAbertos.Add(new ContaPR
+                {
+                    ContasPRUuid = fatura.FaturaUuid,
+                    LoteUuid = fatura.CartaoUuid,
+                    Tipo = "P",
+                    UsuarioUuid = fatura.UsuarioUuid,
+                    ContaUuid = fatura.CartaoCredito?.ContaUuid,
+                    ContaCorrente = fatura.CartaoCredito?.ContaCorrente,
+                    CategoriaUuid = string.Empty,
+                    Categoria = new Categoria
+                    {
+                        Descricao = "Fatura Cartao de Credito",
+                        Tipo = "D",
+                        Nivel = 2,
+                        AceitaLancamento = true
+                    },
+                    Entidade = new Entidade
+                    {
+                        NomeRazao = fatura.CartaoCredito?.NomeBandeira ?? "Cartao de Credito"
+                    },
+                    Descricao = $"FATURA CARTAO: {nomeCartao} ({comp}) [{statusTag}]",
+                    NumeroDocumento = $"FAT {comp}",
+                    DataLancamento = fatura.DataFechamento.Date,
+                    DataVencimento = fatura.VencimentoFatura.Date,
+                    ValorBase = fatura.TotalFatura,
+                    Valor = fatura.SaldoFatura,
+                    ValorPago = 0m,
+                    DataPagamento = null,
+                    NumeroParcela = 1,
+                    TotalParcelas = 1
+                });
+            }
+
+            todosTitulosAbertos = todosTitulosAbertos
                 .OrderBy(c => c.DataVencimento)
                 .ThenBy(c => c.NumeroParcela)
                 .ThenBy(c => c.Descricao)
@@ -214,8 +281,8 @@ namespace ContaMobi.Data
                         ? $"ATRASADOS EM ABERTO (antes de {hoje:dd/MM/yyyy})"
                         : $"PENDENTES ANTERIORES (ate {dtIni.AddDays(-1):dd/MM/yyyy})",
                     SubtituloPeriodo = ehAtrasadoReal
-                        ? "Títulos vencidos até ontem e ainda não baixados"
-                        : "Títulos em aberto entre hoje e a data inicial selecionada",
+                        ? "Títulos e faturas vencidos até ontem e ainda não baixados"
+                        : "Títulos e faturas em aberto entre hoje e a data inicial selecionada",
                     DataInicio = DateTime.MinValue,
                     DataFim = dtIni.AddDays(-1),
                     EhLinhaAtrasados = true,

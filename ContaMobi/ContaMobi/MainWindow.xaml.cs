@@ -169,12 +169,13 @@ namespace ContaMobi
             }
 
             CarregarGraficoSaldoContas();
+            CarregarGraficoFaturasCartoes();
             CarregarGraficosContasPR();
             CarregarGraficosMovimentacao();
             CarregarGraficosOrcamentoAno();
         }
 
-        #region Bloco 1: Saldo por Conta Corrente
+        #region Bloco 1: Saldo por Conta Corrente e Faturas de Cartões
 
         private void CarregarGraficoSaldoContas()
         {
@@ -193,6 +194,26 @@ namespace ContaMobi
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[ERRO GRAFICO SALDO CONTAS]: {ex.Message}");
+            }
+        }
+
+        private void CarregarGraficoFaturasCartoes()
+        {
+            if (GraficoFaturasCartoes == null)
+                return;
+
+            try
+            {
+                var faturasCartoes = DashboardGraficosService.ObterFaturasAbertasPorCartao();
+
+                GraficoFaturasCartoes.ConfigurarHierarquico(
+                    "FATURAS EM ABERTO POR CARTÃO",
+                    Color.FromArgb(255, 255, 170, 0),
+                    faturasCartoes);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[ERRO GRAFICO FATURAS CARTOES]: {ex.Message}");
             }
         }
 
@@ -563,6 +584,13 @@ namespace ContaMobi
                     PainelDashboard.Visibility = Visibility.Collapsed;
                     MainContentFrame.Visibility = Visibility.Visible;
                     MainContentFrame.Navigate(typeof(LancamentosCartaoPage));
+                }
+                else if (modulo == "MOV_FATURAS_CARTAO" || modulo == "FATURAS_CARTAO")
+                {
+                    TxtModuloAtual.Text = "> MODULO: FATURAS DE CARTOES DE CREDITO";
+                    PainelDashboard.Visibility = Visibility.Collapsed;
+                    MainContentFrame.Visibility = Visibility.Visible;
+                    MainContentFrame.Navigate(typeof(FaturasCartaoPage));
                 }
                 else if (modulo == "MOV_PAGAR" || modulo == "PAGAR")
                 {

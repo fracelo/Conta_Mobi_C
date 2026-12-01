@@ -227,6 +227,68 @@ namespace ContaMobi.Data
                 .ToList();
         }
 
+        /// <summary>
+        /// Agrupa o saldo em aberto das faturas (atrasadas, atual e futuras) por Cartão de Crédito.
+        /// Ao clicar na fatia do cartão, exibe o detalhamento por competência/fatura (MM/aaaa).
+        /// </summary>
+        public static List<CategoriaNivel1Grafico> ObterFaturasAbertasPorCartao()
+        {
+            CartaoCreditoCadastroService.GarantirEstruturaCartoes();
+
+            using var db = new AppDbContext();
+            CartaoCreditoMovimentoService.AtualizarStatusFaturasFechadas(db);
+
+            DateTime hoje = DateTime.Today;
+
+            var faturasAbertas = db.FaturasCartao
+                .AsNoTracking()
+                .Include(f => f.CartaoCredito)
+                .Where(f => f.StatusFatura != "PAGA")
+                .ToList()
+                .Where(f => f.SaldoFatura > 0m && f.CartaoCredito != null)
+                .ToList();
+
+            var resultado = new List<CategoriaNivel1Grafico>();
+
+            foreach (var grupoCartao in faturasAbertas.GroupBy(f => f.CartaoUuid, StringComparer.OrdinalIgnoreCase))
+            {
+                var cartao = grupoCartao.First().CartaoCredito!;
+                var subcategorias = grupoCartao
+                    .OrderBy(f => f.VencimentoFatura)
+                    .Select(f =>
+                    {
+                        string comp = CartaoCreditoFaturaService.FormatarCompetenciaMMYYYY(f.MesAnoFatura);
+                        string statusTag = f.VencimentoFatura.Date < hoje
+                            ? "ATRASADA"
+                            : f.StatusFatura;
+
+                        return new SubcategoriaNivel2Grafico
+                        {
+                            CategoriaUuid = f.FaturaUuid,
+                            Nome = $"{comp} (Venc. {f.VencimentoFatura:dd/MM}) [{statusTag}]",
+                            Valor = f.SaldoFatura
+                        };
+                    })
+                    .ToList();
+
+                decimal totalCartao = subcategorias.Sum(s => s.Valor);
+                if (totalCartao > 0m)
+                {
+                    resultado.Add(new CategoriaNivel1Grafico
+                    {
+                        CategoriaPaiUuid = cartao.CartaoUuid,
+                        Nome = cartao.NomeExibicao,
+                        ValorTotal = totalCartao,
+                        Subcategorias = subcategorias
+                    });
+                }
+            }
+
+            return resultado
+                .OrderByDescending(x => x.ValorTotal)
+                .ToList();
+        }
+
         private static Dictionary<string, Categoria> CarregarMapaCategorias(AppDbContext db)
         {
             return db.Categorias

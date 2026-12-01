@@ -1,0 +1,227 @@
+<Window
+    x:Class="ContaMobi.Views.FaturaPagamentoWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Title="CONTA MOBI // PAGAMENTO DE FATURA DE CARTAO">
+
+    <Grid Background="#000000" Padding="16">
+        <Border BorderBrush="#00FF66" BorderThickness="1" Background="#030A03" Padding="16">
+            <Grid RowSpacing="12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- TÍTULO -->
+                <StackPanel Grid.Row="0" Spacing="2">
+                    <TextBlock x:Name="TxtTitulo" Text="[ PAGAMENTO DE FATURA ]" FontSize="14" FontWeight="Bold" Foreground="#00FF66"/>
+                    <TextBlock x:Name="TxtInfoCartao" Text="-" FontSize="11" Foreground="#00AA44"/>
+                </StackPanel>
+
+                <!-- MENSAGEM DE ERRO -->
+                <TextBlock Grid.Row="1" x:Name="TxtMensagem" FontSize="11" Foreground="#FF5555" TextWrapping="Wrap" Visibility="Collapsed"/>
+
+                <!-- CONTEÚDO PRINCIPAL -->
+                <Border Grid.Row="2" BorderBrush="#005522" BorderThickness="1" Background="#020802" Padding="14">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="12">
+
+                            <!-- RESUMO RÁPIDO -->
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <Border Grid.Column="0" BorderBrush="#004411" BorderThickness="1" Background="#030D05" Padding="10">
+                                    <StackPanel>
+                                        <TextBlock Text="SALDO ATUAL DA FATURA" FontSize="10" Foreground="#00AA44"/>
+                                        <TextBlock x:Name="TxtSaldoFaturaAtual" Text="R$ 0,00" FontSize="15" FontWeight="Bold" Foreground="#FF5555"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Grid.Column="1" BorderBrush="#004411" BorderThickness="1" Background="#030D05" Padding="10">
+                                    <StackPanel>
+                                        <TextBlock Text="TAXA ROTATIVO DO CARTAO" FontSize="10" Foreground="#00AA44"/>
+                                        <TextBlock x:Name="TxtTaxaCartaoInfo" Text="0,00% a.m." FontSize="14" FontWeight="Bold" Foreground="#FFCC00"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Grid.Column="2" BorderBrush="#004411" BorderThickness="1" Background="#030D05" Padding="10">
+                                    <StackPanel>
+                                        <TextBlock Text="VENCIMENTO / STATUS" FontSize="10" Foreground="#00AA44"/>
+                                        <TextBlock x:Name="TxtVencStatusInfo" Text="-" FontSize="13" FontWeight="Bold" Foreground="#3399FF"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <!-- TIPO DE OPERAÇÃO -->
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="FORMA DE PAGAMENTO (*):" FontSize="10" FontWeight="Bold" Foreground="#00FF66"/>
+                                <ComboBox x:Name="CboTipoOperacao" HorizontalAlignment="Stretch" Height="36"
+                                          SelectionChanged="CboTipoOperacao_SelectionChanged">
+                                    <ComboBoxItem Content="1 - PAGAMENTO TOTAL DA FATURA" Tag="TOTAL" IsSelected="True"/>
+                                    <ComboBoxItem Content="2 - PAGAMENTO PARCIAL (COM OPCAO DE ROLAGEM OU PARCELAMENTO DO SALDO)" Tag="PARCIAL"/>
+                                    <ComboBoxItem Content="3 - PARCELAMENTO TOTAL DA FATURA (SEM PAGAMENTO IMEDIATO)" Tag="PARCELAMENTO_TOTAL"/>
+                                </ComboBox>
+                            </StackPanel>
+
+                            <!-- CONTA CORRENTE + DATA DO PAGAMENTO -->
+                            <Grid x:Name="GridContaEData" ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="190"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0" Spacing="4">
+                                    <TextBlock Text="CONTA CORRENTE PARA DEBITO:" FontSize="10" FontWeight="SemiBold" Foreground="#00FF66"/>
+                                    <ComboBox x:Name="CboContaCorrente" HorizontalAlignment="Stretch" Height="34"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Text="DATA DO PAGAMENTO (*):" FontSize="10" FontWeight="SemiBold" Foreground="#00FF66"/>
+                                    <CalendarDatePicker x:Name="DtPagamento" HorizontalAlignment="Stretch" Height="34"
+                                                        DateFormat="{}{day.integer(2)}/{month.integer(2)}/{year.full}"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- VALOR A PAGAR AGORA + SALDO RESTANTE (EDITÁVEL) -->
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0" Spacing="4">
+                                    <TextBlock x:Name="LblValorPagoAgora" Text="VALOR A PAGAR AGORA (R$) (*):" FontSize="10" FontWeight="Bold" Foreground="#00FF66"/>
+                                    <TextBox x:Name="TxtValorPagoAgora" PlaceholderText="0,00" FontSize="15" FontWeight="Bold" Height="36"
+                                             Foreground="#00FF66"
+                                             TextChanged="TxtValorPagoAgora_TextChanged"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Text="SALDO RESTANTE (EDITAVEL CONFORME APP DO BANCO):" FontSize="10" FontWeight="SemiBold" Foreground="#FFCC00"/>
+                                    <TextBox x:Name="TxtSaldoRestante" PlaceholderText="0,00" FontSize="15" FontWeight="Bold" Height="36"
+                                             Foreground="#FFCC00"
+                                             TextChanged="TxtSaldoRestante_TextChanged"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- DESTINO DO SALDO RESTANTE (APARECE NO PAGAMENTO PARCIAL) -->
+                            <Border x:Name="PainelDestinoSaldo" BorderBrush="#005522" BorderThickness="1" Background="#031006" Padding="12" Visibility="Collapsed">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Text="O QUE FAZER COM O SALDO RESTANTE?" FontSize="11" FontWeight="Bold" Foreground="#00FF66"/>
+
+                                    <ComboBox x:Name="CboDestinoSaldo" HorizontalAlignment="Stretch" Height="34"
+                                              SelectionChanged="CboDestinoSaldo_SelectionChanged">
+                                        <ComboBoxItem Content="A - ROLAR SALDO PARA O PROXIMO MES (COM CALCULO DE JUROS)" Tag="ROLAR" IsSelected="True"/>
+                                        <ComboBoxItem Content="B - PARCELAR O SALDO RESTANTE NAS PROXIMAS FATURAS" Tag="PARCELAR"/>
+                                        <ComboBoxItem Content="C - MANTER SALDO NA FATURA ATUAL (ADIANTAMENTO PARCIAL SEM JUROS)" Tag="MANTER"/>
+                                    </ComboBox>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- PAINEL ROLAGEM PARA O PRÓXIMO MÊS -->
+                            <Border x:Name="PainelRolagem" BorderBrush="#665500" BorderThickness="1" Background="#121003" Padding="12" Visibility="Collapsed">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="[ ROLAGEM PARA A PROXIMA FATURA // JUROS DO CARTAO ]" FontSize="11" FontWeight="Bold" Foreground="#FFCC00"/>
+
+                                    <Grid ColumnSpacing="14">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel Grid.Column="0" Spacing="4">
+                                            <TextBlock Text="TOTAL A ROLAR P/ PROXIMA FATURA (EDITAVEL):" FontSize="10" FontWeight="Bold" Foreground="#FFCC00"/>
+                                            <TextBox x:Name="TxtValorTotalRolar" PlaceholderText="0,00" FontSize="15" FontWeight="Bold" Height="36"
+                                                     Foreground="#FF5555"
+                                                     TextChanged="TxtValorTotalRolar_TextChanged"/>
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock x:Name="TxtJurosRolagemCalculado" Text="Juros embutidos: R$ 0,00" FontSize="12" FontWeight="Bold" Foreground="#FFAA00"/>
+                                            <TextBlock Text="Voce pode alterar o valor acima para bater exatamente com o app do banco."
+                                                       FontSize="10" Foreground="#AAAA77" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- PAINEL PARCELAMENTO (TOTAL OU DO SALDO RESTANTE) -->
+                            <Border x:Name="PainelParcelamento" BorderBrush="#005588" BorderThickness="1" Background="#030C12" Padding="12" Visibility="Collapsed">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Text="[ PARCELAMENTO NAS PROXIMAS FATURAS ]" FontSize="11" FontWeight="Bold" Foreground="#3399FF"/>
+
+                                    <Grid ColumnSpacing="14">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="150"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel Grid.Column="0" Spacing="4">
+                                            <TextBlock Text="QTD. PARCELAS (*):" FontSize="10" FontWeight="SemiBold" Foreground="#3399FF"/>
+                                            <TextBox x:Name="TxtQtdParcelas" MaxLength="2" Text="3" Height="36" FontSize="14"
+                                                     TextChanged="TxtQtdParcelas_TextChanged"/>
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="1" Spacing="4">
+                                            <TextBlock Text="VALOR DE CADA PARCELA (EDITAVEL):" FontSize="10" FontWeight="Bold" Foreground="#3399FF"/>
+                                            <TextBox x:Name="TxtValorCadaParcela" PlaceholderText="0,00" FontSize="15" FontWeight="Bold" Height="36"
+                                                     Foreground="#FFCC00"
+                                                     TextChanged="TxtValorCadaParcela_TextChanged"/>
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock x:Name="TxtTotalParceladoInfo" Text="Total parcelado: R$ 0,00" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                            <TextBlock x:Name="TxtJurosParcelamentoInfo" Text="Juros totais: R$ 0,00" FontSize="11" Foreground="#FFAA00"/>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <TextBlock Text="Cada parcela sera acumulada automaticamente nas proximas faturas (criando as faturas futuras se ainda nao existirem)."
+                                               FontSize="10" Foreground="#77AACC" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- OBSERVAÇÃO -->
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="OBSERVACAO (OPCIONAL):" FontSize="10" FontWeight="SemiBold" Foreground="#00FF66"/>
+                                <TextBox x:Name="TxtObservacao" MaxLength="200" PlaceholderText="Ex: Comprovante PIX, acordo app do banco..." Height="34"/>
+                            </StackPanel>
+
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+
+                <!-- RESUMO FINAL DA OPERAÇÃO -->
+                <Border Grid.Row="3" BorderBrush="#00FF66" BorderThickness="1" Background="#051805" Padding="12">
+                    <TextBlock x:Name="TxtResumoOperacao" Text="-" FontSize="12" FontWeight="Bold" Foreground="#00FF66" TextWrapping="Wrap"/>
+                </Border>
+
+                <!-- BOTÕES -->
+                <Grid Grid.Row="4" ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="180"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Button Grid.Column="0" x:Name="BtnConfirmar" Content="[F10] CONFIRMAR PAGAMENTO DA FATURA"
+                            Click="BtnConfirmar_Click"
+                            Style="{StaticResource PrimaryTerminalButtonStyle}"
+                            Height="38" HorizontalAlignment="Stretch"/>
+
+                    <Button Grid.Column="1" Content="[ESC] CANCELAR" Click="BtnCancelar_Click"
+                            Height="38" HorizontalAlignment="Stretch"/>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

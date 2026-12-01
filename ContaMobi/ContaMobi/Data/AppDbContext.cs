@@ -3,13 +3,17 @@ using Microsoft.EntityFrameworkCore;
 using ContaMobi.Models;
 using System;
 using System.IO;
+using System.Linq;
 
 namespace ContaMobi.Data
 {
     public class AppDbContext : DbContext
     {
         private static readonly object _syncMigracao = new();
-        private static bool _colunasVerificadas = false;
+        private static string? _ultimoBancoVerificado = null;
+        private static string? _usuarioAtualUuid = null;
+
+        private readonly string? _caminhoCustomizado;
 
         public DbSet<Plano> Planos { get; set; }
         public DbSet<Usuario> Usuarios { get; set; }
@@ -34,7 +38,30 @@ namespace ContaMobi.Data
             GarantirColunasUmaVez();
         }
 
-        public static string ObterCaminhoBancoSqlite()
+        internal AppDbContext(string caminhoCustomizado)
+        {
+            _caminhoCustomizado = caminhoCustomizado;
+        }
+
+        /// <summary>
+        /// Define o usuário autenticado atual para isolar o banco SQLite em contamobi_{usuarioUuid}.db.
+        /// Deve ser chamado logo após o login no Supabase (e com null ao encerrar sessão/trocar usuário).
+        /// </summary>
+        public static void DefinirUsuarioAtual(string? usuarioUuid)
+        {
+            lock (_syncMigracao)
+            {
+                string? novoId = string.IsNullOrWhiteSpace(usuarioUuid) ? null : usuarioUuid.Trim();
+                if (!string.Equals(_usuarioAtualUuid, novoId, StringComparison.OrdinalIgnoreCase))
+                {
+                    _usuarioAtualUuid = novoId;
+                    _ultimoBancoVerificado = null;
+                    SqliteConnection.ClearAllPools();
+                }
+            }
+        }
+
+        public static string ObterPastaDados()
         {
             string pastaApp = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -45,31 +72,113 @@ namespace ContaMobi.Data
                 Directory.CreateDirectory(pastaApp);
             }
 
-            return Path.Combine(pastaApp, "contamobi.db");
+            return pastaApp;
+        }
+
+        public static string ObterCaminhoBancoLegado()
+        {
+            return Path.Combine(ObterPastaDados(), "contamobi.db");
+        }
+
+        public static string ObterCaminhoBancoUsuario(string usuarioUuid)
+        {
+            string idLimpo = SanitizarNomeArquivo(usuarioUuid);
+            return Path.Combine(ObterPastaDados(), $"contamobi_{idLimpo}.db");
+        }
+
+        public static string ObterCaminhoBancoSqlite()
+        {
+            string? uid = _usuarioAtualUuid;
+
+            if (string.IsNullOrWhiteSpace(uid))
+            {
+                uid = App.SupabaseClient?.Auth.CurrentUser?.Id;
+            }
+
+            if (!string.IsNullOrWhiteSpace(uid))
+            {
+                return ObterCaminhoBancoUsuario(uid);
+            }
+
+            return ObterCaminhoBancoLegado();
+        }
+
+        /// <summary>
+        /// Se existir o banco antigo (contamobi.db) e o banco individual deste usuário ainda não existir,
+        /// copia o banco legado SOMENTE se houver registros financeiros pertencentes a este usuário.
+        /// </summary>
+        public static bool MigrarBancoLegadoSePertencerAoUsuario(string usuarioUuid)
+        {
+            if (string.IsNullOrWhiteSpace(usuarioUuid))
+                return false;
+
+            string caminhoLegado = ObterCaminhoBancoLegado();
+            string caminhoNovo = ObterCaminhoBancoUsuario(usuarioUuid);
+
+            if (!File.Exists(caminhoLegado) || File.Exists(caminhoNovo))
+                return false;
+
+            try
+            {
+                SqliteConnection.ClearAllPools();
+
+                using var dbLegado = new AppDbContext(caminhoLegado);
+                string uid = usuarioUuid.Trim();
+
+                bool pertenceAoUsuario =
+                    dbLegado.ContasCorrentes.AsNoTracking().Any(c => c.UsuarioUuid == uid) ||
+                    dbLegado.LancamentosConta.AsNoTracking().Any(l => l.UsuarioUuid == uid) ||
+                    dbLegado.ContasPR.AsNoTracking().Any(p => p.UsuarioUuid == uid) ||
+                    dbLegado.CartoesCredito.AsNoTracking().Any(c => c.UsuarioUuid == uid) ||
+                    dbLegado.Categorias.AsNoTracking().Any(c => c.UsuarioUuid == uid);
+
+                SqliteConnection.ClearAllPools();
+
+                if (!pertenceAoUsuario)
+                    return false;
+
+                File.Copy(caminhoLegado, caminhoNovo, overwrite: false);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[ERRO MIGRACAO BANCO LEGADO]: {ex.Message}");
+                return false;
+            }
+        }
+
+        private static string SanitizarNomeArquivo(string valor)
+        {
+            var invalidos = Path.GetInvalidFileNameChars();
+            return new string(valor.Trim().Where(c => !invalidos.Contains(c)).ToArray());
         }
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
-            string caminhoBanco = ObterCaminhoBancoSqlite();
+            string caminhoBanco = !string.IsNullOrWhiteSpace(_caminhoCustomizado)
+                ? _caminhoCustomizado
+                : ObterCaminhoBancoSqlite();
+
             optionsBuilder.UseSqlite($"Data Source={caminhoBanco}");
         }
 
         private static void GarantirColunasUmaVez()
         {
-            if (_colunasVerificadas)
+            string caminhoBanco = ObterCaminhoBancoSqlite();
+
+            if (string.Equals(_ultimoBancoVerificado, caminhoBanco, StringComparison.OrdinalIgnoreCase))
                 return;
 
             lock (_syncMigracao)
             {
-                if (_colunasVerificadas)
+                if (string.Equals(_ultimoBancoVerificado, caminhoBanco, StringComparison.OrdinalIgnoreCase))
                     return;
 
-                string caminhoBanco = ObterCaminhoBancoSqlite();
                 if (!File.Exists(caminhoBanco))
                     return;
 
                 AplicarColunasNoSqlite(caminhoBanco);
-                _colunasVerificadas = true;
+                _ultimoBancoVerificado = caminhoBanco;
             }
         }
 
@@ -77,12 +186,18 @@ namespace ContaMobi.Data
         {
             lock (_syncMigracao)
             {
-                string caminhoBanco = ObterCaminhoBancoSqlite();
+                string caminhoBanco = !string.IsNullOrWhiteSpace(_caminhoCustomizado)
+                    ? _caminhoCustomizado
+                    : ObterCaminhoBancoSqlite();
+
                 if (!File.Exists(caminhoBanco))
                     return;
 
                 AplicarColunasNoSqlite(caminhoBanco);
-                _colunasVerificadas = true;
+                if (string.IsNullOrWhiteSpace(_caminhoCustomizado))
+                {
+                    _ultimoBancoVerificado = caminhoBanco;
+                }
             }
         }
 
