@@ -522,6 +522,14 @@ namespace ContaMobi
             _formatandoDataGrafico = false;
         }
 
+        private void NavegarModuloMenu(Type tipoPagina, object? parametro = null)
+        {
+            PainelDashboard.Visibility = Visibility.Collapsed;
+            MainContentFrame.Visibility = Visibility.Visible;
+            MainContentFrame.Navigate(tipoPagina, parametro);
+            MainContentFrame.BackStack.Clear();
+        }
+
         private void MenuButton_Click(object sender, RoutedEventArgs e)
         {
             if (sender is Button btn && btn.Tag is string modulo)
@@ -531,102 +539,72 @@ namespace ContaMobi
 
                 if (modulo == "HOME" || modulo == "INICIO")
                 {
+                    MainContentFrame.Content = null;
+                    MainContentFrame.BackStack.Clear();
                     MainContentFrame.Visibility = Visibility.Collapsed;
                     PainelDashboard.Visibility = Visibility.Visible;
                     CarregarResumoInicial();
                 }
-                    if (MainContentFrame.Content is VisualizadorPdfPage)
-                    {
-                        MainContentFrame.Content = null;
-                    }
                 else if (modulo == "CAD_BANCOS" || modulo == "BANCOS")
                 {
-                    PainelDashboard.Visibility = Visibility.Collapsed;
-                    MainContentFrame.Visibility = Visibility.Visible;
-                    MainContentFrame.Navigate(typeof(BancosPage));
+                    NavegarModuloMenu(typeof(BancosPage));
                 }
                 else if (modulo == "CAD_CONTAS" || modulo == "CONTAS" || modulo == "CONTAS_CORRENTES" || modulo == "CONTASCORRENTES")
                 {
-                    PainelDashboard.Visibility = Visibility.Collapsed;
-                    MainContentFrame.Visibility = Visibility.Visible;
-                    MainContentFrame.Navigate(typeof(ContasCorrentesPage));
+                    NavegarModuloMenu(typeof(ContasCorrentesPage));
                 }
                 else if (modulo == "CAD_CATEGORIAS" || modulo == "CATEGORIAS")
                 {
-                    PainelDashboard.Visibility = Visibility.Collapsed;
-                    MainContentFrame.Visibility = Visibility.Visible;
-                    MainContentFrame.Navigate(typeof(CategoriasPage));
+                    NavegarModuloMenu(typeof(CategoriasPage));
                 }
                 else if (modulo == "CAD_ENTIDADES" || modulo == "ENTIDADES" || modulo == "FAVORECIDOS")
                 {
-                    PainelDashboard.Visibility = Visibility.Collapsed;
-                    MainContentFrame.Visibility = Visibility.Visible;
-                    MainContentFrame.Navigate(typeof(EntidadesPage));
+                    NavegarModuloMenu(typeof(EntidadesPage));
                 }
                 else if (modulo == "CAD_BANDEIRAS" || modulo == "BANDEIRAS")
                 {
-                    PainelDashboard.Visibility = Visibility.Collapsed;
-                    MainContentFrame.Visibility = Visibility.Visible;
-                    MainContentFrame.Navigate(typeof(BandeirasPage));
+                    NavegarModuloMenu(typeof(BandeirasPage));
                 }
                 else if (modulo == "CAD_CARTOES" || modulo == "CARTOES" || modulo == "CARTOES_CREDITO")
                 {
                     TxtModuloAtual.Text = "> MODULO: CADASTRO DE CARTOES DE CREDITO";
-                    PainelDashboard.Visibility = Visibility.Collapsed;
-                    MainContentFrame.Visibility = Visibility.Visible;
-                    MainContentFrame.Navigate(typeof(CartoesCreditoPage));
+                    NavegarModuloMenu(typeof(CartoesCreditoPage));
                 }
                 else if (modulo == "MOV_LANCAMENTOS" || modulo == "LANCAMENTOS")
                 {
-                    PainelDashboard.Visibility = Visibility.Collapsed;
-                    MainContentFrame.Visibility = Visibility.Visible;
-                    MainContentFrame.Navigate(typeof(LancamentosPage));
+                    NavegarModuloMenu(typeof(LancamentosPage));
                 }
                 else if (modulo == "MOV_LANCAMENTOS_CARTAO" || modulo == "LANCAMENTOS_CARTAO")
                 {
                     TxtModuloAtual.Text = "> MODULO: LANCAMENTOS EM CARTOES DE CREDITO";
-                    PainelDashboard.Visibility = Visibility.Collapsed;
-                    MainContentFrame.Visibility = Visibility.Visible;
-                    MainContentFrame.Navigate(typeof(LancamentosCartaoPage));
+                    NavegarModuloMenu(typeof(LancamentosCartaoPage));
                 }
                 else if (modulo == "MOV_FATURAS_CARTAO" || modulo == "FATURAS_CARTAO")
                 {
                     TxtModuloAtual.Text = "> MODULO: FATURAS DE CARTOES DE CREDITO";
-                    PainelDashboard.Visibility = Visibility.Collapsed;
-                    MainContentFrame.Visibility = Visibility.Visible;
-                    MainContentFrame.Navigate(typeof(FaturasCartaoPage));
+                    NavegarModuloMenu(typeof(FaturasCartaoPage));
                 }
                 else if (modulo == "MOV_PAGAR" || modulo == "PAGAR")
                 {
-                    PainelDashboard.Visibility = Visibility.Collapsed;
-                    MainContentFrame.Visibility = Visibility.Visible;
-                    MainContentFrame.Navigate(typeof(ContasPRPage), "P");
+                    NavegarModuloMenu(typeof(ContasPRPage), "P");
                 }
                 else if (modulo == "MOV_RECEBER" || modulo == "RECEBER")
                 {
-                    PainelDashboard.Visibility = Visibility.Collapsed;
-                    MainContentFrame.Visibility = Visibility.Visible;
-                    MainContentFrame.Navigate(typeof(ContasPRPage), "R");
+                    NavegarModuloMenu(typeof(ContasPRPage), "R");
                 }
                 else if (modulo == "ORCAMENTO" || modulo == "ORCAMENTOS")
                 {
-                    PainelDashboard.Visibility = Visibility.Collapsed;
-                    MainContentFrame.Visibility = Visibility.Visible;
-                    MainContentFrame.Navigate(typeof(OrcamentosPage));
+                    NavegarModuloMenu(typeof(OrcamentosPage));
                 }
                 else if (modulo == "FLUXO_CAIXA" || modulo == "FLUXOCAIXA")
                 {
                     TxtModuloAtual.Text = "> MODULO: FLUXO DE CAIXA PROJETADO";
-                    PainelDashboard.Visibility = Visibility.Collapsed;
-                    MainContentFrame.Visibility = Visibility.Visible;
-                    MainContentFrame.Navigate(typeof(FluxoCaixaPage));
+                    NavegarModuloMenu(typeof(FluxoCaixaPage));
                 }
                 else if (modulo == "SOBRE")
                 {
                     TxtModuloAtual.Text = "> MODULO: SOBRE O SISTEMA & ASSINATURA";
-                    PainelDashboard.Visibility = Visibility.Collapsed;
-                    MainContentFrame.Visibility = Visibility.Visible;
-                    MainContentFrame.Navigate(typeof(SobrePage));
+                    NavegarModuloMenu(typeof(SobrePage));
                 }
                 else
                 {

@@ -230,7 +230,7 @@ namespace ContaMobi.Services
             if (primeiraPagina && !string.IsNullOrWhiteSpace(p.FiltroDocumento))
             {
                 DesenharTexto(sb, "F1", 8, MargemEsq, y,
-                    $"Filtro Documento: {TruncarTexto(p.FiltroDocumento, 45)}", 0.35, 0.35, 0.35);
+                    $"Filtro Pesquisa: {TruncarTexto(p.FiltroDocumento, 45)}", 0.35, 0.35, 0.35);
                 y -= 11;
             }
 

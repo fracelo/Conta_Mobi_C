@@ -1,7 +1,9 @@
 using ContaMobi.Data;
 using ContaMobi.Helpers;
 using ContaMobi.Models;
+using ContaMobi.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -9,8 +11,12 @@ using Microsoft.UI.Xaml.Navigation;
 using System;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
+using Windows.Storage.Pickers;
 using Windows.System;
+using Windows.UI.Core;
+using WinRT.Interop;
 
 namespace ContaMobi.Views
 {
@@ -19,6 +25,13 @@ namespace ContaMobi.Views
         private readonly CultureInfo _cultura = new("pt-BR");
         private string _tipoModulo = "P"; // "P" = Pagar | "R" = Receber
         private bool _formatandoData = false;
+
+        // Controle do Easter Egg (importação Shopee XLSX)
+        private int _cliquesEasterEgg = 0;
+        private DateTime _ultimoCliqueEasterEgg = DateTime.MinValue;
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetActiveWindow();
 
         public ContasPRPage() : this("P")
         {
@@ -185,6 +198,136 @@ namespace ContaMobi.Views
             }
         }
 
+        private async void TxtTituloPagina_Tapped(object sender, TappedRoutedEventArgs e)
+        {
+            if (_tipoModulo != "R")
+                return;
+
+            DateTime agora = DateTime.UtcNow;
+            if ((agora - _ultimoCliqueEasterEgg).TotalSeconds > 2.5)
+                _cliquesEasterEgg = 0;
+
+            _ultimoCliqueEasterEgg = agora;
+            _cliquesEasterEgg++;
+
+            if (_cliquesEasterEgg >= 5)
+            {
+                _cliquesEasterEgg = 0;
+                await ExecutarImportacaoShopeeAsync();
+            }
+        }
+
+        private async void Page_KeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (_tipoModulo != "R")
+                return;
+
+            bool ctrl = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control)
+                .HasFlag(CoreVirtualKeyStates.Down);
+            bool shift = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift)
+                .HasFlag(CoreVirtualKeyStates.Down);
+
+            if (ctrl && shift && e.Key == VirtualKey.S)
+            {
+                e.Handled = true;
+                await ExecutarImportacaoShopeeAsync();
+            }
+        }
+
+        private async Task ExecutarImportacaoShopeeAsync()
+        {
+            try
+            {
+                var escolhaDialog = new ContentDialog
+                {
+                    Title = "IMPORTACAO SHOPEE (XLSX)",
+                    Content = "Escolha qual relatório da Shopee deseja importar:",
+                    PrimaryButtonText = "Pedidos (Contas a Receber)",
+                    SecondaryButtonText = "Baixas / Créditos (Carteira)",
+                    CloseButtonText = "Cancelar",
+                    DefaultButton = ContentDialogButton.Primary,
+                    XamlRoot = this.XamlRoot
+                };
+
+                var escolha = await escolhaDialog.ShowAsync();
+                if (escolha == ContentDialogResult.None)
+                    return;
+
+                var picker = new FileOpenPicker
+                {
+                    ViewMode = PickerViewMode.List,
+                    SuggestedStartLocation = PickerLocationId.Downloads
+                };
+                picker.FileTypeFilter.Add(".xlsx");
+
+                IntPtr hwnd = GetActiveWindow();
+                InitializeWithWindow.Initialize(picker, hwnd);
+
+                var arquivo = await picker.PickSingleFileAsync();
+                if (arquivo == null)
+                    return;
+
+                if (escolha == ContentDialogResult.Primary)
+                {
+                    var res = ImportacaoShopeeService.ImportarPlanilhaXlsx(arquivo.Path);
+                    CarregarTitulos();
+
+                    var resumoDialog = new ContentDialog
+                    {
+                        Title = "IMPORTACAO DE PEDIDOS SHOPEE CONCLUIDA",
+                        Content = $"Arquivo: {arquivo.Name}\n\n" +
+                                  $"• Linhas lidas: {res.TotalLinhasPlanilha}\n" +
+                                  $"• Pedidos importados: {res.Importados}\n" +
+                                  $"• Total líquido lançado: {res.TotalValorLiquidoImportado.ToString("C2", _cultura)}\n\n" +
+                                  $"Ignorados:\n" +
+                                  $"• Já existentes no Contas a Receber: {res.IgnoradosJaExistentes}\n" +
+                                  $"• Já existentes no Caixa (Lançamentos): {res.IgnoradosJaNoCaixa}\n" +
+                                  $"• Cancelados / Não pagos: {res.IgnoradosPorStatus}\n" +
+                                  $"• Linhas duplicadas no arquivo: {res.IgnoradosDuplicadosPlanilha}\n" +
+                                  $"• Sem data prevista de envio: {res.IgnoradosSemDataEnvio}",
+                        CloseButtonText = "OK",
+                        XamlRoot = this.XamlRoot
+                    };
+                    await resumoDialog.ShowAsync();
+                }
+                else if (escolha == ContentDialogResult.Secondary)
+                {
+                    var res = ImportacaoBaixaShopeeService.ImportarBaixasXlsx(arquivo.Path);
+                    CarregarTitulos();
+
+                    decimal totalCreditado = res.TotalValorBaixado + res.TotalValorLancadoDireto;
+                    var resumoDialog = new ContentDialog
+                    {
+                        Title = "IMPORTACAO DE BAIXAS SHOPEE CONCLUIDA",
+                        Content = $"Arquivo: {arquivo.Name}\n\n" +
+                                  $"• Transações lidas na tabela: {res.TotalLinhasTabela}\n" +
+                                  $"• Baixas efetuadas (Contas a Receber): {res.BaixadosContasReceber} ({res.TotalValorBaixado.ToString("C2", _cultura)})\n" +
+                                  $"    - Com acréscimo: {res.BaixadosComAcrescimo} | Com desconto: {res.BaixadosComDesconto}\n" +
+                                  $"• Lançados direto na Conta Corrente: {res.LancadosDiretoContaCorrente} ({res.TotalValorLancadoDireto.ToString("C2", _cultura)})\n" +
+                                  $"• Total creditado: {totalCreditado.ToString("C2", _cultura)}\n\n" +
+                                  $"Ignorados:\n" +
+                                  $"• Saídas (não Entrada): {res.IgnoradosNaoEntrada}\n" +
+                                  $"• Títulos já baixados: {res.IgnoradosJaBaixados}\n" +
+                                  $"• Já lançados no Caixa (Lançamentos): {res.IgnoradosJaLancadosContaCorrente}",
+                        CloseButtonText = "OK",
+                        XamlRoot = this.XamlRoot
+                    };
+                    await resumoDialog.ShowAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                var erroDialog = new ContentDialog
+                {
+                    Title = "ERRO NA IMPORTACAO SHOPEE",
+                    Content = ex.Message,
+                    CloseButtonText = "OK",
+                    XamlRoot = this.XamlRoot
+                };
+                await erroDialog.ShowAsync();
+            }
+        }
+
         private void Filtro_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (this.IsLoaded) CarregarTitulos();
@@ -243,6 +386,79 @@ namespace ContaMobi.Views
                     }
                 };
                 UIThemeHelper.AbrirModal(modalBaixa);
+            }
+        }
+
+        private async void BtnEstornarLinha_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button btn || btn.Tag is not ContaPR conta)
+                return;
+
+            await ConfirmarEEstornarBaixaAsync(conta);
+        }
+
+        private async Task ConfirmarEEstornarBaixaAsync(ContaPR conta)
+        {
+            try
+            {
+                var contaSobra = ContasPRBaixaService.ObterContaSobraVinculada(conta.ContasPRUuid);
+                string estadoDestino = conta.Tipo == "R" ? "A Receber (Em Aberto)" : "A Pagar (Em Aberto)";
+
+                if (contaSobra != null && contaSobra.EstaQuitado)
+                {
+                    var avisoBloqueio = new ContentDialog
+                    {
+                        Title = "ESTORNO BLOQUEADO",
+                        Content = $"A conta da diferença gerada por esta baixa (\"{contaSobra.Descricao}\" - {contaSobra.ValorFormatado}) já foi baixada.\n\n" +
+                                  "Estorne primeiro a conta da diferença para depois estornar este título.",
+                        CloseButtonText = "OK",
+                        XamlRoot = this.XamlRoot
+                    };
+                    await avisoBloqueio.ShowAsync();
+                    return;
+                }
+
+                string avisoSobra = contaSobra != null
+                    ? $"\n• A conta da diferença gerada (\"{contaSobra.Descricao}\" - {contaSobra.ValorFormatado}, Venc. {contaSobra.DataVencimentoFormatada}) será EXCLUÍDA."
+                    : string.Empty;
+
+                var dialog = new ContentDialog
+                {
+                    Title = "CONFIRMAR ESTORNO DE BAIXA",
+                    Content = $"Deseja estornar a baixa do título \"{conta.Descricao}\" (Parc. {conta.ParcelaFormatada} - Valor pago: {conta.ValorPagoFormatado})?\n\n" +
+                              "Ações que serão executadas:\n" +
+                              $"• O título voltará para o estado {estadoDestino} (encargos e data de pagamento zerados).\n" +
+                              "• O lançamento correspondente na Conta Corrente será EXCLUÍDO e o saldo recalculado." +
+                              avisoSobra,
+                    PrimaryButtonText = "Sim, estornar baixa",
+                    CloseButtonText = "Cancelar",
+                    DefaultButton = ContentDialogButton.Close,
+                    XamlRoot = this.XamlRoot
+                };
+
+                var confirmacao = await dialog.ShowAsync();
+                if (confirmacao != ContentDialogResult.Primary)
+                    return;
+
+                var resultado = ContasPRBaixaService.EstornarBaixa(conta.ContasPRUuid);
+                CarregarTitulos();
+
+                string msgExtra = resultado.ContaSobraExcluida
+                    ? " | CONTA DA DIFERENCA EXCLUIDA"
+                    : string.Empty;
+
+                TxtTotalRegistros.Text = $"ESTORNO CONCLUIDO{msgExtra} | {TxtTotalRegistros.Text}";
+            }
+            catch (Exception ex)
+            {
+                var erro = new ContentDialog
+                {
+                    Title = "ERRO AO ESTORNAR BAIXA",
+                    Content = ex.Message,
+                    CloseButtonText = "OK",
+                    XamlRoot = this.XamlRoot
+                };
+                await erro.ShowAsync();
             }
         }
 

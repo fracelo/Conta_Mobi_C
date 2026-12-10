@@ -5,7 +5,8 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:models="using:ContaMobi.Models"
-    mc:Ignorable="d">
+    mc:Ignorable="d"
+    KeyDown="Page_KeyDown">
 
     <Grid Background="#000000" Padding="16">
         <Grid.RowDefinitions>
@@ -24,7 +25,12 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0">
-                    <TextBlock x:Name="TxtTituloPagina" Text="[ CONTAS A PAGAR // GESTAO DE TITULOS ]" FontSize="16" FontWeight="Bold" Foreground="#00FF66"/>
+                    <TextBlock x:Name="TxtTituloPagina"
+                               Text="[ CONTAS A PAGAR // GESTAO DE TITULOS ]"
+                               FontSize="16"
+                               FontWeight="Bold"
+                               Foreground="#00FF66"
+                               Tapped="TxtTituloPagina_Tapped"/>
                     <TextBlock x:Name="TxtSubtituloPagina" Text="CONTROLE DE VENCIMENTOS, MULTAS, JUROS E BAIXAS DE PAGAMENTOS" FontSize="11" Foreground="#00AA44"/>
                 </StackPanel>
 
@@ -111,7 +117,7 @@
                                 <ColumnDefinition Width="92"/>
                                 <ColumnDefinition Width="78"/>
                                 <ColumnDefinition Width="72"/>
-                                <ColumnDefinition Width="196"/>
+                                <ColumnDefinition Width="212"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="VENCIMENTO" Foreground="#00FF66" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center"/>
                             <TextBlock Grid.Column="1" Text="PARC." Foreground="#00FF66" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center"/>
@@ -144,7 +150,7 @@
                                 <ColumnDefinition Width="92"/>
                                 <ColumnDefinition Width="78"/>
                                 <ColumnDefinition Width="72"/>
-                                <ColumnDefinition Width="196"/>
+                                <ColumnDefinition Width="212"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="{x:Bind DataVencimentoFormatada}" Foreground="#00FF66" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             <TextBlock Grid.Column="1" Text="{x:Bind ParcelaFormatada}" Foreground="#3399FF" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -174,6 +180,7 @@
                                 <Button
                                     Content="BAIXAR"
                                     Tag="{x:Bind}"
+                                    Visibility="{x:Bind PodeBaixar}"
                                     Background="#003319"
                                     Foreground="#00FF66"
                                     BorderBrush="#00FF66"
@@ -182,6 +189,20 @@
                                     FontSize="10"
                                     FontWeight="Bold"
                                     Click="BtnBaixarLinha_Click"/>
+
+                                <Button
+                                    Content="ESTORNAR"
+                                    Tag="{x:Bind}"
+                                    Visibility="{x:Bind EstaQuitado}"
+                                    Background="#332200"
+                                    Foreground="#FFAA00"
+                                    BorderBrush="#FFAA00"
+                                    BorderThickness="1"
+                                    Padding="6,3"
+                                    FontSize="10"
+                                    FontWeight="Bold"
+                                    ToolTipService.ToolTip="Estornar baixa, excluir lancamento na conta corrente e remover conta de diferenca"
+                                    Click="BtnEstornarLinha_Click"/>
 
                                 <Button
                                     Content="EXCLUIR"

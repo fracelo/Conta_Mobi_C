@@ -782,6 +782,10 @@ namespace ContaMobi.Models
         [Column("lancamento_baixa_uuid")]
         public string? LancamentoBaixaUuid { get; set; }
 
+        [MaxLength(36)]
+        [Column("conta_sobra_uuid")]
+        public string? ContaSobraUuid { get; set; }
+
         [Column("criado_em")]
         public DateTime? CriadoEm { get; set; } = DateTime.UtcNow;
 

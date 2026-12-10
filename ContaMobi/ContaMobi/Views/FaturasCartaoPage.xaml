@@ -5,7 +5,8 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
-    Background="#000000">
+    Background="#000000"
+    KeyDown="Page_KeyDown">
 
     <Grid Padding="18" RowSpacing="12">
         <Grid.RowDefinitions>
@@ -30,9 +31,24 @@
                            FontSize="11" Foreground="#00AA44"/>
             </StackPanel>
 
-            <Button Grid.Column="1" Content="ATUALIZAR FATURAS" Click="BtnAtualizar_Click"
-                    Style="{StaticResource PrimaryTerminalButtonStyle}"
-                    Height="36" Padding="16,0"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button x:Name="BtnImprimirFaturas"
+                        Content="[PDF] IMPRIMIR FATURAS (F6)"
+                        Click="BtnImprimirFaturas_Click"
+                        Background="#1A1504"
+                        Foreground="#FFCC00"
+                        BorderBrush="#FFCC00"
+                        BorderThickness="1"
+                        Height="36"
+                        Padding="14,0"
+                        FontWeight="Bold"/>
+
+                <Button Content="ATUALIZAR FATURAS"
+                        Click="BtnAtualizar_Click"
+                        Style="{StaticResource PrimaryTerminalButtonStyle}"
+                        Height="36"
+                        Padding="16,0"/>
+            </StackPanel>
         </Grid>
 
         <!-- CARDS DE RESUMO -->
@@ -129,7 +145,7 @@
                             <ColumnDefinition Width="105"/>
                             <ColumnDefinition Width="115"/>
                             <ColumnDefinition Width="105"/>
-                            <ColumnDefinition Width="195"/>
+                            <ColumnDefinition Width="248"/>
                         </Grid.ColumnDefinitions>
 
                         <TextBlock Grid.Column="0" Text="CARTAO" FontSize="10" FontWeight="Bold" Foreground="#00FF66"/>
@@ -167,7 +183,7 @@
                                         <ColumnDefinition Width="105"/>
                                         <ColumnDefinition Width="115"/>
                                         <ColumnDefinition Width="105"/>
-                                        <ColumnDefinition Width="195"/>
+                                        <ColumnDefinition Width="248"/>
                                     </Grid.ColumnDefinitions>
 
                                     <StackPanel Grid.Column="0" VerticalAlignment="Center">
@@ -200,6 +216,17 @@
 
                                     <StackPanel Grid.Column="8" Orientation="Horizontal" Spacing="6"
                                                 HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Button Content="PDF"
+                                                Tag="{Binding}"
+                                                Click="BtnPdfLinha_Click"
+                                                Background="#1A1504"
+                                                Foreground="#FFCC00"
+                                                BorderBrush="#FFCC00"
+                                                BorderThickness="1"
+                                                FontSize="10"
+                                                FontWeight="Bold"
+                                                Height="28"
+                                                Padding="9,0"/>
                                         <Button Content="CONSULTAR"
                                                 Tag="{Binding}"
                                                 Click="BtnConsultar_Click"
@@ -229,7 +256,12 @@
 
         <!-- RODAPÉ -->
         <Grid Grid.Row="5">
-            <TextBlock x:Name="TxtRodapeInfo" Text="Faturas listadas: 0" FontSize="11" Foreground="#00AA44"/>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" x:Name="TxtRodapeInfo" Text="Faturas listadas: 0" FontSize="11" Foreground="#00AA44"/>
+            <TextBlock Grid.Column="1" Text="&gt; [F6]: IMPRIMIR FATURAS EXIBIDAS EM PDF" FontSize="11" Foreground="#00AA44"/>
         </Grid>
     </Grid>
 </Page>

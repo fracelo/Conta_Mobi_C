@@ -1,9 +1,13 @@
 using ContaMobi.Data;
+using ContaMobi.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using Windows.System;
 using Windows.UI;
 
 namespace ContaMobi.Views
@@ -12,6 +16,11 @@ namespace ContaMobi.Views
     {
         private readonly CultureInfo _cultura = new("pt-BR");
         private bool _carregandoFiltros = true;
+
+        // Snapshot das faturas exibidas para impressão em PDF
+        private List<FaturaCartaoGridItem> _ultimasFaturas = new();
+        private string _ultimoCartaoNome = "[ TODOS OS CARTOES ]";
+        private string _ultimoModoNome = "ATUAIS E ATRASADAS (PADRAO)";
 
         public FaturasCartaoPage()
         {
@@ -63,12 +72,19 @@ namespace ContaMobi.Views
 
             try
             {
-                string? cartaoUuid = (CboFiltroCartao.SelectedItem as ComboBoxItem)?.Tag?.ToString();
-                string modo = (CboFiltroModo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "ATUAIS_ATRASADAS";
+                var itemCartao = CboFiltroCartao.SelectedItem as ComboBoxItem;
+                var itemModo = CboFiltroModo.SelectedItem as ComboBoxItem;
+
+                string? cartaoUuid = itemCartao?.Tag?.ToString();
+                string modo = itemModo?.Tag?.ToString() ?? "ATUAIS_ATRASADAS";
 
                 var resumo = CartaoCreditoFaturaService.ListarFaturas(
                     string.IsNullOrWhiteSpace(cartaoUuid) ? null : cartaoUuid,
                     modo);
+
+                _ultimasFaturas = resumo.Registros;
+                _ultimoCartaoNome = itemCartao?.Content?.ToString() ?? "[ TODOS OS CARTOES ]";
+                _ultimoModoNome = itemModo?.Content?.ToString() ?? "ATUAIS E ATRASADAS";
 
                 TxtResumoEmAberto.Text = resumo.TotalFaturasEmAberto.ToString("C2", _cultura);
                 TxtResumoAtrasado.Text = resumo.TotalFaturasAtrasadas.ToString("C2", _cultura);
@@ -82,6 +98,82 @@ namespace ContaMobi.Views
             catch (Exception ex)
             {
                 ExibirMensagem($"> [ERRO AO CARREGAR FATURAS]: {ex.Message}", true);
+            }
+        }
+
+        private async void BtnImprimirFaturas_Click(object sender, RoutedEventArgs e)
+        {
+            CarregarFaturas();
+
+            if (_ultimasFaturas.Count == 0)
+            {
+                ExibirMensagem("> [AVISO] Nenhuma fatura listada no filtro atual para gerar PDF.", true);
+                return;
+            }
+
+            await AbrirFaturasNoVisualizadorAsync(
+                _ultimasFaturas,
+                titulo: "FATURAS DE CARTOES",
+                subtitulo: $"{_ultimoCartaoNome} | {_ultimoModoNome} ({_ultimasFaturas.Count} fatura(s))",
+                nomeArquivoSugerido: $"FaturasCartao_{DateTime.Now:yyyyMMdd_HHmm}");
+        }
+
+        private async void BtnPdfLinha_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button btn || btn.Tag is not FaturaCartaoGridItem item)
+                return;
+
+            string compLimpa = (item.CompetenciaFormatada ?? string.Empty).Replace("/", "-");
+
+            await AbrirFaturasNoVisualizadorAsync(
+                new List<FaturaCartaoGridItem> { item },
+                titulo: $"FATURA {item.CompetenciaFormatada}",
+                subtitulo: $"{item.NomeCartao} | Vencimento: {item.VencimentoFormatado} | {item.SituacaoExibicao}",
+                nomeArquivoSugerido: $"Fatura_{compLimpa}_{DateTime.Now:yyyyMMdd}");
+        }
+
+        private async System.Threading.Tasks.Task AbrirFaturasNoVisualizadorAsync(
+            List<FaturaCartaoGridItem> faturas,
+            string titulo,
+            string subtitulo,
+            string nomeArquivoSugerido)
+        {
+            try
+            {
+                string caminhoTempPdf = FaturaCartaoPdfService.GerarFaturasPdf(new ParametrosFaturasPdf
+                {
+                    FiltroCartaoNome = _ultimoCartaoNome,
+                    FiltroModoNome = _ultimoModoNome,
+                    Faturas = faturas
+                });
+
+                Frame.Navigate(typeof(VisualizadorPdfPage), new ParametrosVisualizadorPdf
+                {
+                    Titulo = titulo,
+                    Subtitulo = subtitulo,
+                    NomeArquivoSugerido = nomeArquivoSugerido,
+                    CaminhoArquivoTemp = caminhoTempPdf
+                });
+            }
+            catch (Exception ex)
+            {
+                var erro = new ContentDialog
+                {
+                    Title = "ERRO AO GERAR FATURA PDF",
+                    Content = $"Nao foi possivel gerar o arquivo PDF:\n{ex.Message}",
+                    CloseButtonText = "OK",
+                    XamlRoot = this.XamlRoot
+                };
+                await erro.ShowAsync();
+            }
+        }
+
+        private void Page_KeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (e.Key == VirtualKey.F6)
+            {
+                BtnImprimirFaturas_Click(sender, new RoutedEventArgs());
+                e.Handled = true;
             }
         }
 

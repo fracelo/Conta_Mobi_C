@@ -1,9 +1,13 @@
 using ContaMobi.Data;
+using ContaMobi.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using Windows.System;
 using Windows.UI;
 
 namespace ContaMobi.Views
@@ -12,6 +16,16 @@ namespace ContaMobi.Views
     {
         private readonly CultureInfo _cultura = new("pt-BR");
         private bool _carregandoFiltros = true;
+
+        // Snapshot atual dos filtros e dados exibidos para geração do PDF
+        private List<LancamentoCartaoGridItem> _ultimosRegistros = new();
+        private decimal _ultimoLimiteTotal = 0m;
+        private decimal _ultimoLimiteUtilizado = 0m;
+        private decimal _ultimoLimiteDisponivel = 0m;
+        private decimal _ultimoTotalFiltro = 0m;
+        private string _ultimoCartaoNome = "[ TODOS OS CARTOES ]";
+        private string _ultimaCompetenciaNome = "[ TODAS AS FATURAS ]";
+        private string _ultimaBusca = string.Empty;
 
         public LancamentosCartaoPage()
         {
@@ -94,14 +108,26 @@ namespace ContaMobi.Views
 
             try
             {
-                string? cartaoUuid = (CboFiltroCartao.SelectedItem as ComboBoxItem)?.Tag?.ToString();
-                string? mesAno = (CboFiltroCompetencia.SelectedItem as ComboBoxItem)?.Tag?.ToString();
-                string? busca = TxtBusca.Text;
+                var itemCartao = CboFiltroCartao.SelectedItem as ComboBoxItem;
+                var itemComp = CboFiltroCompetencia.SelectedItem as ComboBoxItem;
+
+                string? cartaoUuid = itemCartao?.Tag?.ToString();
+                string? mesAno = itemComp?.Tag?.ToString();
+                string busca = (TxtBusca.Text ?? string.Empty).Trim();
 
                 var resumo = CartaoCreditoMovimentoService.ListarLancamentos(
                     string.IsNullOrWhiteSpace(cartaoUuid) ? null : cartaoUuid,
                     string.IsNullOrWhiteSpace(mesAno) ? null : mesAno,
                     busca);
+
+                _ultimosRegistros = resumo.Registros;
+                _ultimoLimiteTotal = resumo.TotalLimiteGeral;
+                _ultimoLimiteUtilizado = resumo.TotalLimiteUtilizado;
+                _ultimoLimiteDisponivel = resumo.TotalLimiteDisponivel;
+                _ultimoTotalFiltro = resumo.TotalLancadoFiltro;
+                _ultimoCartaoNome = itemCartao?.Content?.ToString() ?? "[ TODOS OS CARTOES ]";
+                _ultimaCompetenciaNome = itemComp?.Content?.ToString() ?? "[ TODAS AS FATURAS ]";
+                _ultimaBusca = busca;
 
                 TxtResumoLimiteTotal.Text = resumo.TotalLimiteGeral.ToString("C2", _cultura);
                 TxtResumoLimiteUtilizado.Text = resumo.TotalLimiteUtilizado.ToString("C2", _cultura);
@@ -119,6 +145,61 @@ namespace ContaMobi.Views
             catch (Exception ex)
             {
                 ExibirMensagem($"> [ERRO AO CARREGAR LANCAMENTOS]: {ex.Message}", true);
+            }
+        }
+
+        private async void BtnRelatorioPdf_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                CarregarDados();
+
+                var parametrosPdf = new ParametrosRelatorioCartaoPdf
+                {
+                    FiltroCartaoNome = _ultimoCartaoNome,
+                    FiltroCompetenciaNome = _ultimaCompetenciaNome,
+                    FiltroBusca = _ultimaBusca,
+                    LimiteTotal = _ultimoLimiteTotal,
+                    LimiteUtilizado = _ultimoLimiteUtilizado,
+                    LimiteDisponivel = _ultimoLimiteDisponivel,
+                    TotalFiltro = _ultimoTotalFiltro,
+                    Registros = _ultimosRegistros
+                };
+
+                string caminhoTempPdf = LancamentosCartaoPdfService.GerarRelatorioPdf(parametrosPdf);
+
+                Frame.Navigate(typeof(VisualizadorPdfPage), new ParametrosVisualizadorPdf
+                {
+                    Titulo = "LANCAMENTOS DE CARTOES",
+                    Subtitulo = $"{_ultimoCartaoNome} | {_ultimaCompetenciaNome}",
+                    NomeArquivoSugerido = $"LancamentosCartao_{DateTime.Now:yyyyMMdd_HHmm}",
+                    CaminhoArquivoTemp = caminhoTempPdf
+                });
+            }
+            catch (Exception ex)
+            {
+                var erro = new ContentDialog
+                {
+                    Title = "ERRO AO GERAR RELATORIO PDF",
+                    Content = $"Nao foi possivel gerar o arquivo PDF:\n{ex.Message}",
+                    CloseButtonText = "OK",
+                    XamlRoot = this.XamlRoot
+                };
+                await erro.ShowAsync();
+            }
+        }
+
+        private void Page_KeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (e.Key == VirtualKey.F2)
+            {
+                BtnIncluir_Click(sender, new RoutedEventArgs());
+                e.Handled = true;
+            }
+            else if (e.Key == VirtualKey.F6)
+            {
+                BtnRelatorioPdf_Click(sender, new RoutedEventArgs());
+                e.Handled = true;
             }
         }
 

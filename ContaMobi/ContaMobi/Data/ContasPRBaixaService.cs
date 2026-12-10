@@ -7,6 +7,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ContaMobi.Data
 {
+    public class ResultadoEstornoBaixa
+    {
+        public bool LancamentoContaExcluido { get; set; }
+        public bool ContaSobraExcluida { get; set; }
+        public string? DescricaoContaSobraExcluida { get; set; }
+    }
+
     public static class ContasPRBaixaService
     {
         public static void GarantirColunasBaixa()
@@ -49,6 +56,9 @@ namespace ContaMobi.Data
 
             if (!colunasExistentes.Contains("numerodocumento"))
                 db.Database.ExecuteSqlRaw("ALTER TABLE contas_pr ADD COLUMN numerodocumento TEXT NULL;");
+
+            if (!colunasExistentes.Contains("conta_sobra_uuid"))
+                db.Database.ExecuteSqlRaw("ALTER TABLE contas_pr ADD COLUMN conta_sobra_uuid TEXT NULL;");
         }
 
         public static ContaPR? ObterContaCompleta(string contasPRUuid)
@@ -61,6 +71,21 @@ namespace ContaMobi.Data
                 .Include(c => c.Categoria)
                 .Include(c => c.Entidade)
                 .FirstOrDefault(c => c.ContasPRUuid == contasPRUuid);
+        }
+
+        public static ContaPR? ObterContaSobraVinculada(string contasPRUuid)
+        {
+            GarantirColunasBaixa();
+            using var db = new AppDbContext();
+
+            var conta = db.Set<ContaPR>()
+                .AsNoTracking()
+                .FirstOrDefault(c => c.ContasPRUuid == contasPRUuid);
+
+            if (conta == null)
+                return null;
+
+            return LocalizarContaSobra(db, conta, asNoTracking: true);
         }
 
         public static List<ContaCorrente> ObterContasCorrentes()
@@ -116,29 +141,7 @@ namespace ContaMobi.Data
                 // 1. Se a parcela já estava baixada, remove o lançamento antigo da conta corrente
                 if (estavaQuitado)
                 {
-                    LancamentoConta? lancamentoAntigo = null;
-
-                    if (!string.IsNullOrWhiteSpace(conta.LancamentoBaixaUuid))
-                    {
-                        lancamentoAntigo = db.Set<LancamentoConta>()
-                            .FirstOrDefault(l => l.LancamentoUuid == conta.LancamentoBaixaUuid);
-                    }
-
-                    // Fallback para baixas efetuadas antes da coluna lancamento_baixa_uuid existir
-                    if (lancamentoAntigo == null && conta.DataPagamento.HasValue && !string.IsNullOrWhiteSpace(conta.ContaUuid))
-                    {
-                        DateTime dtAntigaBusca = conta.DataPagamento.Value.Date;
-                        decimal valAntigo = Math.Abs(conta.ValorPago);
-
-                        lancamentoAntigo = db.Set<LancamentoConta>()
-                            .Where(l => l.ContaUuid == conta.ContaUuid &&
-                                        l.DataLancamento == dtAntigaBusca &&
-                                        l.Tipo == tipoLancamento &&
-                                        l.CategoriaUuid == conta.CategoriaUuid &&
-                                        l.Valor == valAntigo)
-                            .OrderByDescending(l => l.CriadoEm)
-                            .FirstOrDefault();
-                    }
+                    var lancamentoAntigo = LocalizarLancamentoBaixa(db, conta, tipoLancamento);
 
                     if (lancamentoAntigo != null)
                     {
@@ -202,7 +205,7 @@ namespace ContaMobi.Data
                 conta.LancamentoBaixaUuid = novoLancamento.LancamentoUuid;
                 conta.UpdatedAt = DateTime.UtcNow;
 
-                // 4. Se for pagamento parcial, cria réplica da parcela com o valor da diferença
+                // 4. Se for pagamento parcial, cria réplica da parcela com o valor da diferença e guarda o vínculo
                 if (gerarContaSobra && valorSobra > 0m)
                 {
                     string descricaoSobra = $"{conta.Descricao} - SOBRA DA CONTA ORIGINAL (Parc. {conta.NumeroParcela:D2}/{conta.TotalParcelas:D2})";
@@ -235,11 +238,13 @@ namespace ContaMobi.Data
                         ValorPago = 0m,
                         DataPagamento = null,
                         LancamentoBaixaUuid = null,
+                        ContaSobraUuid = null,
                         CriadoEm = DateTime.UtcNow,
                         UpdatedAt = DateTime.UtcNow
                     };
 
                     db.Set<ContaPR>().Add(novaContaSobra);
+                    conta.ContaSobraUuid = novaContaSobra.ContasPRUuid;
                 }
 
                 db.SaveChanges();
@@ -271,6 +276,151 @@ namespace ContaMobi.Data
                 trans.Rollback();
                 throw;
             }
+        }
+
+        public static ResultadoEstornoBaixa EstornarBaixa(string contasPRUuid)
+        {
+            GarantirColunasBaixa();
+
+            using var db = new AppDbContext();
+            using var trans = db.Database.BeginTransaction();
+
+            try
+            {
+                var conta = db.Set<ContaPR>().FirstOrDefault(c => c.ContasPRUuid == contasPRUuid);
+                if (conta == null)
+                    throw new InvalidOperationException("Título não encontrado no banco de dados.");
+
+                if (!conta.EstaQuitado)
+                    throw new InvalidOperationException("Este título ainda não foi baixado.");
+
+                var resultado = new ResultadoEstornoBaixa();
+
+                // 1. Verifica se houve conta da diferença (sobra) gerada pela baixa parcial
+                var contaSobra = LocalizarContaSobra(db, conta, asNoTracking: false);
+                if (contaSobra != null)
+                {
+                    if (contaSobra.EstaQuitado)
+                    {
+                        throw new InvalidOperationException(
+                            $"A conta da diferença \"{contaSobra.Descricao}\" ({contaSobra.ValorFormatado}) já foi baixada. " +
+                            "Estorne primeiro a conta da diferença antes de estornar este título.");
+                    }
+
+                    resultado.ContaSobraExcluida = true;
+                    resultado.DescricaoContaSobraExcluida = contaSobra.Descricao;
+                    db.Set<ContaPR>().Remove(contaSobra);
+                }
+
+                // 2. Localiza e exclui o lançamento correspondente na Conta Corrente
+                string tipoLancamento = conta.Tipo == "R" ? "C" : "D";
+                var lancamentoBaixa = LocalizarLancamentoBaixa(db, conta, tipoLancamento);
+
+                string? contaRecalcularUuid = null;
+                DateTime? dataRecalcular = null;
+
+                if (lancamentoBaixa != null)
+                {
+                    contaRecalcularUuid = lancamentoBaixa.ContaUuid;
+                    dataRecalcular = lancamentoBaixa.DataLancamento.Date;
+                    db.Set<LancamentoConta>().Remove(lancamentoBaixa);
+                    resultado.LancamentoContaExcluido = true;
+                }
+                else
+                {
+                    contaRecalcularUuid = conta.ContaUuid;
+                    dataRecalcular = conta.DataPagamento?.Date;
+                }
+
+                // 3. Reverte o título para o estado em aberto (A Pagar / A Receber)
+                conta.DataPagamento = null;
+                conta.ValorPago = 0m;
+                conta.Juro = 0m;
+                conta.Multa = 0m;
+                conta.Acrescimo = 0m;
+                conta.Desconto = 0m;
+                conta.LancamentoBaixaUuid = null;
+                conta.ContaSobraUuid = null;
+                conta.UpdatedAt = DateTime.UtcNow;
+
+                db.SaveChanges();
+
+                // 4. Recalcula os saldos diários da conta corrente afetada
+                if (!string.IsNullOrWhiteSpace(contaRecalcularUuid) && dataRecalcular.HasValue)
+                {
+                    TransferenciaService.RecalcularSaldosDiariosConta(db, contaRecalcularUuid, dataRecalcular.Value);
+                    db.SaveChanges();
+                }
+
+                trans.Commit();
+                return resultado;
+            }
+            catch
+            {
+                trans.Rollback();
+                throw;
+            }
+        }
+
+        private static LancamentoConta? LocalizarLancamentoBaixa(AppDbContext db, ContaPR conta, string tipoLancamento)
+        {
+            LancamentoConta? lancamento = null;
+
+            if (!string.IsNullOrWhiteSpace(conta.LancamentoBaixaUuid))
+            {
+                lancamento = db.Set<LancamentoConta>()
+                    .FirstOrDefault(l => l.LancamentoUuid == conta.LancamentoBaixaUuid);
+            }
+
+            // Fallback para baixas efetuadas antes da coluna lancamento_baixa_uuid existir
+            if (lancamento == null && conta.DataPagamento.HasValue && !string.IsNullOrWhiteSpace(conta.ContaUuid))
+            {
+                DateTime dtBusca = conta.DataPagamento.Value.Date;
+                decimal valBusca = Math.Abs(conta.ValorPago);
+
+                lancamento = db.Set<LancamentoConta>()
+                    .Where(l => l.ContaUuid == conta.ContaUuid &&
+                                l.DataLancamento == dtBusca &&
+                                l.Tipo == tipoLancamento &&
+                                l.CategoriaUuid == conta.CategoriaUuid &&
+                                l.Valor == valBusca)
+                    .OrderByDescending(l => l.CriadoEm)
+                    .FirstOrDefault();
+            }
+
+            return lancamento;
+        }
+
+        private static ContaPR? LocalizarContaSobra(AppDbContext db, ContaPR contaOriginal, bool asNoTracking)
+        {
+            IQueryable<ContaPR> query = asNoTracking
+                ? db.Set<ContaPR>().AsNoTracking()
+                : db.Set<ContaPR>();
+
+            // 1. Busca direta pelo vínculo gravado na baixa
+            if (!string.IsNullOrWhiteSpace(contaOriginal.ContaSobraUuid))
+            {
+                var vinculada = query.FirstOrDefault(c => c.ContasPRUuid == contaOriginal.ContaSobraUuid);
+                if (vinculada != null)
+                    return vinculada;
+            }
+
+            // 2. Fallback para baixas parciais realizadas antes da coluna conta_sobra_uuid existir
+            string sufixoEsperado = $"- SOBRA DA CONTA ORIGINAL (Parc. {contaOriginal.NumeroParcela:D2}/{contaOriginal.TotalParcelas:D2})";
+
+            var candidatas = query
+                .Where(c => c.ContasPRUuid != contaOriginal.ContasPRUuid &&
+                            c.LoteUuid == contaOriginal.LoteUuid &&
+                            c.Tipo == contaOriginal.Tipo &&
+                            c.NumeroParcela == contaOriginal.NumeroParcela &&
+                            c.TotalParcelas == contaOriginal.TotalParcelas)
+                .OrderByDescending(c => c.CriadoEm)
+                .ToList();
+
+            return candidatas.FirstOrDefault(c =>
+                !string.IsNullOrWhiteSpace(c.Descricao) &&
+                (c.Descricao.Contains(sufixoEsperado, StringComparison.OrdinalIgnoreCase) ||
+                 c.Descricao.Contains("SOBRA DA CONTA ORIGINAL", StringComparison.OrdinalIgnoreCase)));
         }
     }
 }

@@ -8,7 +8,6 @@ using ContaMobi.Models;
 using ContaMobi.Services;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using Windows.System;
@@ -19,6 +18,7 @@ namespace ContaMobi.Views
     {
         private readonly CultureInfo _cultura = new("pt-BR");
         private readonly HashSet<string> _lancamentosConferidos = new(StringComparer.OrdinalIgnoreCase);
+        private Dictionary<string, string> _mapaEntidadesTexto = new(StringComparer.OrdinalIgnoreCase);
         private bool _formatandoData = false;
 
         // Estado atual da consulta para gerar o PDF fiel aos filtros da tela
@@ -29,7 +29,7 @@ namespace ContaMobi.Views
         private DateTime _ultimaDataFim = DateTime.Today;
         private string _ultimaContaNome = "TODAS AS CONTAS CORRENTES";
         private bool _todasContasSelecionadas = true;
-        private string _ultimoFiltroDocumento = string.Empty;
+        private string _ultimoFiltroTexto = string.Empty;
 
         public LancamentosPage()
         {
@@ -42,10 +42,44 @@ namespace ContaMobi.Views
             {
                 _lancamentosConferidos.Clear();
                 TransferenciaService.GarantirEstruturaTransferencia();
+                CarregarMapaEntidades();
                 CarregarComboContas();
                 AtualizarDatasPorPeriodo();
                 CarregarExtrato(preservarConferidos: false);
             };
+        }
+
+        private void CarregarMapaEntidades()
+        {
+            var mapa = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            try
+            {
+                using var db = new AppDbContext();
+                var entidades = db.Entidades.AsNoTracking().ToList();
+                var propsTexto = typeof(Entidade).GetProperties()
+                    .Where(p => p.PropertyType == typeof(string) &&
+                                !p.Name.EndsWith("Uuid", StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+
+                foreach (var ent in entidades)
+                {
+                    if (string.IsNullOrWhiteSpace(ent.EntidadeUuid))
+                        continue;
+
+                    var partes = propsTexto
+                        .Select(p => p.GetValue(ent) as string)
+                        .Where(v => !string.IsNullOrWhiteSpace(v));
+
+                    mapa[ent.EntidadeUuid] = string.Join(" ", partes);
+                }
+            }
+            catch
+            {
+                // Mantém mapa vazio em caso de falha
+            }
+
+            _mapaEntidadesTexto = mapa;
         }
 
         private void CarregarComboContas()
@@ -161,18 +195,17 @@ namespace ContaMobi.Views
             var itemContaSel = CboFiltroConta.SelectedItem as ComboBoxItem;
             string? contaUuid = itemContaSel?.Tag?.ToString();
             string nomeContaSel = itemContaSel?.Content?.ToString() ?? "TODAS AS CONTAS CORRENTES";
-            string filtroDoc = (TxtFiltroDocumento?.Text ?? string.Empty).Trim();
+            string filtroTexto = (TxtFiltroGeral?.Text ?? string.Empty).Trim();
 
             try
             {
                 var resultado = MovimentacaoContaService.ListarLancamentosDoPeriodo(contaUuid, dtIni, dtFim);
                 var listaExibicao = resultado.Lancamentos;
 
-                if (!string.IsNullOrWhiteSpace(filtroDoc))
+                if (!string.IsNullOrWhiteSpace(filtroTexto))
                 {
                     listaExibicao = listaExibicao
-                        .Where(l => !string.IsNullOrWhiteSpace(l.NumeroDocumento) &&
-                                    l.NumeroDocumento.Contains(filtroDoc, StringComparison.OrdinalIgnoreCase))
+                        .Where(l => CorrespondeAoFiltro(l, filtroTexto))
                         .ToList();
                 }
 
@@ -196,7 +229,7 @@ namespace ContaMobi.Views
                 _ultimaDataFim = dtFim;
                 _ultimaContaNome = nomeContaSel;
                 _todasContasSelecionadas = string.IsNullOrWhiteSpace(contaUuid);
-                _ultimoFiltroDocumento = filtroDoc;
+                _ultimoFiltroTexto = filtroTexto;
 
                 ListaLancamentos.ItemsSource = listaExibicao;
                 TxtSaldoAnterior.Text = $"Saldo Anterior..: {resultado.SaldoAnterior.ToString("C2", _cultura)}";
@@ -211,6 +244,71 @@ namespace ContaMobi.Views
             }
         }
 
+        private bool CorrespondeAoFiltro(LancamentoConta lancamento, string termo)
+        {
+            // 1. Descrição (histórico)
+            if (ContemIgnorandoAcentos(lancamento.Descricao, termo))
+                return true;
+
+            // 2. Documento
+            if (ContemIgnorandoAcentos(lancamento.NumeroDocumento, termo) ||
+                ContemIgnorandoAcentos(lancamento.NumeroDocumentoFormatado, termo))
+                return true;
+
+            // 3. Categoria
+            if (ContemIgnorandoAcentos(lancamento.NomeCategoria, termo))
+                return true;
+
+            // 4. Entidade
+            if (!string.IsNullOrWhiteSpace(lancamento.EntidadeUuid) &&
+                _mapaEntidadesTexto.TryGetValue(lancamento.EntidadeUuid, out string? textoEntidade) &&
+                ContemIgnorandoAcentos(textoEntidade, termo))
+                return true;
+
+            // 5. Valor (aceita 150, 150,50, 150.50, 1.250,00 ou R$ 150,00)
+            if (CorrespondeAoValor(lancamento, termo))
+                return true;
+
+            return false;
+        }
+
+        private bool ContemIgnorandoAcentos(string? origem, string termo)
+        {
+            if (string.IsNullOrWhiteSpace(origem))
+                return false;
+
+            return _cultura.CompareInfo.IndexOf(
+                origem,
+                termo,
+                CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
+        }
+
+        private bool CorrespondeAoValor(LancamentoConta lancamento, string termo)
+        {
+            if (ContemIgnorandoAcentos(lancamento.ValorFormatado, termo))
+                return true;
+
+            decimal valorAbs = Math.Abs(lancamento.Valor);
+            string valorPtBr = valorAbs.ToString("N2", _cultura);
+            string valorSemMilhar = valorAbs.ToString("F2", _cultura);
+            string valorPonto = valorAbs.ToString("F2", CultureInfo.InvariantCulture);
+
+            string termoLimpo = termo.Replace("R$", string.Empty, StringComparison.OrdinalIgnoreCase).Trim();
+            if (string.IsNullOrWhiteSpace(termoLimpo))
+                return false;
+
+            if (valorPtBr.Contains(termoLimpo, StringComparison.OrdinalIgnoreCase) ||
+                valorSemMilhar.Contains(termoLimpo, StringComparison.OrdinalIgnoreCase) ||
+                valorPonto.Contains(termoLimpo, StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            if (decimal.TryParse(termoLimpo, NumberStyles.Number, _cultura, out decimal valorDigitado) &&
+                valorAbs == Math.Abs(valorDigitado))
+                return true;
+
+            return false;
+        }
+
         private async void BtnExtratoPdf_Click(object sender, RoutedEventArgs e)
         {
             try
@@ -223,7 +321,7 @@ namespace ContaMobi.Views
                     ExibirColunaConta = _todasContasSelecionadas,
                     DataInicio = _ultimaDataInicio,
                     DataFim = _ultimaDataFim,
-                    FiltroDocumento = _ultimoFiltroDocumento,
+                    FiltroDocumento = _ultimoFiltroTexto,
                     SaldoAnterior = _ultimoSaldoAnterior,
                     SaldoFinal = _ultimoSaldoFinal,
                     Lancamentos = _ultimosLancamentos
@@ -269,7 +367,7 @@ namespace ContaMobi.Views
             }
         }
 
-        private void TxtFiltroDocumento_TextChanged(object sender, TextChangedEventArgs e)
+        private void TxtFiltroGeral_TextChanged(object sender, TextChangedEventArgs e)
         {
             if (this.IsLoaded)
             {
@@ -277,13 +375,21 @@ namespace ContaMobi.Views
             }
         }
 
-        private void BtnFiltrar_Click(object sender, RoutedEventArgs e) => CarregarExtrato();
+        private void BtnFiltrar_Click(object sender, RoutedEventArgs e)
+        {
+            CarregarMapaEntidades();
+            CarregarExtrato();
+        }
 
         private void BtnIncluir_Click(object sender, RoutedEventArgs e)
         {
             string? contaSelecionada = (CboFiltroConta.SelectedItem as ComboBoxItem)?.Tag?.ToString();
             var janela = new LancamentoEditWindow(contaSelecionada);
-            janela.Closed += (s, ev) => CarregarExtrato();
+            janela.Closed += (s, ev) =>
+            {
+                CarregarMapaEntidades();
+                CarregarExtrato();
+            };
             UIThemeHelper.AbrirModal(janela);
         }
 
@@ -306,7 +412,11 @@ namespace ContaMobi.Views
             }
 
             var janela = new LancamentoEditWindow(lancamento);
-            janela.Closed += (s, ev) => CarregarExtrato();
+            janela.Closed += (s, ev) =>
+            {
+                CarregarMapaEntidades();
+                CarregarExtrato();
+            };
             UIThemeHelper.AbrirModal(janela);
         }
 
