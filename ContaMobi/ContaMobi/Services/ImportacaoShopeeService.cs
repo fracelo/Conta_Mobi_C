@@ -16,6 +16,10 @@ namespace ContaMobi.Services
     {
         public int TotalLinhasPlanilha { get; set; }
         public int Importados { get; set; }
+        public int ItensImportados { get; set; }
+        public int ProdutosCriadosAutomaticamente { get; set; }
+        public int ContasPRCriadas { get; set; }
+        public int ContasPRJaExistentes { get; set; }
         public int IgnoradosJaExistentes { get; set; }
         public int IgnoradosJaNoCaixa { get; set; }
         public int IgnoradosPorStatus { get; set; }
@@ -33,12 +37,25 @@ namespace ContaMobi.Services
         private const string NomeEntidadeShopee = "Shopee";
         private const int IntervaloDiasPadrao = 20;
 
+        private sealed class LinhaPedidoShopeeRaw
+        {
+            public string SkuPrincipal { get; set; } = string.Empty;
+            public string NomeProduto { get; set; } = string.Empty;
+            public decimal Quantidade { get; set; } = 1m;
+            public decimal PrecoAcordado { get; set; }
+            public decimal ValorTotal { get; set; }
+            public decimal Tcm { get; set; }
+            public decimal Tsl { get; set; }
+            public string DataEnvioTexto { get; set; } = string.Empty;
+        }
+
         public static ResultadoImportacaoShopee ImportarPlanilhaXlsx(string caminhoArquivo)
         {
             if (string.IsNullOrWhiteSpace(caminhoArquivo) || !File.Exists(caminhoArquivo))
                 throw new FileNotFoundException("Arquivo XLSX não encontrado.", caminhoArquivo);
 
             ContasPRBaixaService.GarantirColunasBaixa();
+            PedidoVendaService.GarantirTabelasPedidosVenda();
 
             var linhas = LerLinhasXlsx(caminhoArquivo);
             if (linhas.Count < 2)
@@ -49,15 +66,29 @@ namespace ContaMobi.Services
             int idxIdPedido = LocalizarColuna(cabecalho, "ID do pedido", "ID do Pedido");
             int idxStatus = LocalizarColuna(cabecalho, "Status do pedido", "Status");
             int idxDataEnvio = LocalizarColuna(cabecalho, "Data prevista de envio", "Data Prevista de Envio");
+            int idxSkuPrincipal = LocalizarColuna(cabecalho,
+                "Nº de referência do SKU principal",
+                "N° de referência do SKU principal",
+                "No de referencia do SKU principal",
+                "Referência do SKU principal",
+                "SKU principal");
+            int idxPrecoAcordado = LocalizarColuna(cabecalho, "Preço acordado", "Preco acordado");
             int idxValorTotal = LocalizarColuna(cabecalho, "Valor Total");
             int idxTcm = LocalizarColuna(cabecalho, "Taxa de comissão líquida", "Taxa Comissao Liquida");
             int idxTsl = LocalizarColuna(cabecalho, "Taxa de serviço líquida", "Taxa de Servico Liquida");
 
-            if (idxIdPedido < 0 || idxStatus < 0 || idxDataEnvio < 0 || idxValorTotal < 0 || idxTcm < 0 || idxTsl < 0)
+            // Colunas opcionais para enriquecer os itens
+            int idxQuantidade = LocalizarColuna(cabecalho, "Quantidade", "Qtd");
+            int idxNomeProduto = LocalizarColuna(cabecalho, "Nome do Produto", "Nome do produto");
+
+            if (idxIdPedido < 0 || idxStatus < 0 || idxDataEnvio < 0 ||
+                idxSkuPrincipal < 0 || idxPrecoAcordado < 0 || idxValorTotal < 0 ||
+                idxTcm < 0 || idxTsl < 0)
             {
                 throw new InvalidOperationException(
                     "Colunas obrigatórias não encontradas na planilha.\n" +
-                    "Verifique se o arquivo é o relatório de pedidos da Shopee (.xlsx).");
+                    "Verifique se o arquivo possui: ID do pedido, Status do pedido, Data prevista de envio, " +
+                    "Nº de referência do SKU principal, Preço acordado, Valor Total, Taxa de comissão líquida e Taxa de serviço líquida.");
             }
 
             using var db = new AppDbContext();
@@ -89,16 +120,24 @@ namespace ContaMobi.Services
 
             string usuarioUuid = ObterUsuarioUuidLocal(db);
 
-            // 2. Carrega números de documento já lançados em Contas a Receber
-            var docsExistentes = new HashSet<string>(
-                db.Set<ContaPR>()
+            // 2. Carrega pedidos externos já existentes na tabela pedidos_venda
+            var pedidosExternosExistentes = new HashSet<string>(
+                db.PedidosVenda
                     .AsNoTracking()
-                    .Where(c => c.Tipo == "R" && c.NumeroDocumento != null && c.NumeroDocumento != "")
-                    .Select(c => c.NumeroDocumento!.Trim())
+                    .Where(p => p.NrPedidoExterno != null && p.NrPedidoExterno != "")
+                    .Select(p => p.NrPedidoExterno!.Trim())
                     .ToList(),
                 StringComparer.OrdinalIgnoreCase);
 
-            // 3. Carrega números de documento já existentes no Lançamento de Contas (Caixa)
+            // 3. Carrega títulos já lançados em Contas a Receber (NumeroDocumento -> ContasPRUuid)
+            var contasPRExistentesPorDoc = db.Set<ContaPR>()
+                .AsNoTracking()
+                .Where(c => c.Tipo == "R" && c.NumeroDocumento != null && c.NumeroDocumento != "")
+                .ToList()
+                .GroupBy(c => c.NumeroDocumento!.Trim(), StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().ContasPRUuid, StringComparer.OrdinalIgnoreCase);
+
+            // 4. Carrega números de documento já existentes no Lançamento de Contas (Caixa)
             var docsExistentesNoCaixa = new HashSet<string>(
                 db.Set<LancamentoConta>()
                     .AsNoTracking()
@@ -107,8 +146,27 @@ namespace ContaMobi.Services
                     .ToList(),
                 StringComparer.OrdinalIgnoreCase);
 
-            // Controle de duplicidade dentro da própria planilha (mesmo ID + mesmo Valor Total)
-            var vistosNaPlanilha = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            // 5. Índice de produtos cadastrados por Código Interno e Descrição
+            var produtosPorCodigoInterno = new Dictionary<string, Produto>(StringComparer.OrdinalIgnoreCase);
+            var produtosPorDescricao = new Dictionary<string, Produto>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var prod in db.Produtos.AsNoTracking().ToList())
+            {
+                if (!string.IsNullOrWhiteSpace(prod.CodigoInterno))
+                {
+                    string cod = prod.CodigoInterno.Trim();
+                    if (!produtosPorCodigoInterno.ContainsKey(cod))
+                        produtosPorCodigoInterno[cod] = prod;
+                }
+
+                if (!string.IsNullOrWhiteSpace(prod.Descricao))
+                {
+                    string descNorm = Normalizar(prod.Descricao);
+                    if (!produtosPorDescricao.ContainsKey(descNorm))
+                        produtosPorDescricao[descNorm] = prod;
+                }
+            }
+
             bool possuiTabelaParcelas = db.Model.FindEntityType(typeof(ContaPRParcela)) != null;
 
             var resultado = new ResultadoImportacaoShopee
@@ -116,130 +174,220 @@ namespace ContaMobi.Services
                 TotalLinhasPlanilha = linhas.Count - 1
             };
 
+            // 6. Agrupa todas as linhas válidas pelo ID do Pedido
+            var pedidosAgrupados = new Dictionary<string, List<LinhaPedidoShopeeRaw>>(StringComparer.OrdinalIgnoreCase);
+            var ordemPedidos = new List<string>();
+
+            for (int i = 1; i < linhas.Count; i++)
+            {
+                var row = linhas[i];
+
+                string idPedido = ObterCelula(row, idxIdPedido).Trim();
+                if (string.IsNullOrWhiteSpace(idPedido))
+                    continue;
+
+                string status = ObterCelula(row, idxStatus).Trim();
+                string statusNorm = Normalizar(status);
+
+                if (statusNorm.Contains("cancelado") || statusNorm.Contains("nao pago"))
+                {
+                    resultado.IgnoradosPorStatus++;
+                    continue;
+                }
+
+                decimal qtd = idxQuantidade >= 0 ? ParseDecimal(ObterCelula(row, idxQuantidade)) : 1m;
+                if (qtd <= 0m) qtd = 1m;
+
+                var itemRaw = new LinhaPedidoShopeeRaw
+                {
+                    SkuPrincipal = ObterCelula(row, idxSkuPrincipal).Trim(),
+                    NomeProduto = idxNomeProduto >= 0 ? ObterCelula(row, idxNomeProduto).Trim() : string.Empty,
+                    Quantidade = qtd,
+                    PrecoAcordado = ParseDecimal(ObterCelula(row, idxPrecoAcordado)),
+                    ValorTotal = ParseDecimal(ObterCelula(row, idxValorTotal)),
+                    Tcm = ParseDecimal(ObterCelula(row, idxTcm)),
+                    Tsl = ParseDecimal(ObterCelula(row, idxTsl)),
+                    DataEnvioTexto = ObterCelula(row, idxDataEnvio).Trim()
+                };
+
+                if (!pedidosAgrupados.TryGetValue(idPedido, out var listaItens))
+                {
+                    listaItens = new List<LinhaPedidoShopeeRaw>();
+                    pedidosAgrupados[idPedido] = listaItens;
+                    ordemPedidos.Add(idPedido);
+                }
+                else
+                {
+                    resultado.IgnoradosDuplicadosPlanilha++;
+                }
+
+                listaItens.Add(itemRaw);
+            }
+
             using var trans = db.Database.BeginTransaction();
             try
             {
-                for (int i = 1; i < linhas.Count; i++)
+                foreach (string idPedido in ordemPedidos)
                 {
-                    var row = linhas[i];
+                    var linhasPedido = pedidosAgrupados[idPedido];
 
-                    string idPedido = ObterCelula(row, idxIdPedido).Trim();
-                    if (string.IsNullOrWhiteSpace(idPedido))
-                        continue;
-
-                    string status = ObterCelula(row, idxStatus).Trim();
-                    string statusNorm = Normalizar(status);
-
-                    // Desconsidera Cancelado e Não pago
-                    if (statusNorm.Contains("cancelado") || statusNorm.Contains("nao pago"))
-                    {
-                        resultado.IgnoradosPorStatus++;
-                        continue;
-                    }
-
-                    decimal valorTotal = ParseDecimal(ObterCelula(row, idxValorTotal));
-                    decimal tcm = ParseDecimal(ObterCelula(row, idxTcm));
-                    decimal tsl = ParseDecimal(ObterCelula(row, idxTsl));
-
-                    // Se houver 2+ linhas do mesmo pedido com o mesmo Valor Total, considera apenas 1
-                    string chaveDedup = $"{idPedido}|{valorTotal.ToString("F2", CultureInfo.InvariantCulture)}";
-                    if (!vistosNaPlanilha.Add(chaveDedup))
-                    {
-                        resultado.IgnoradosDuplicadosPlanilha++;
-                        continue;
-                    }
-
-                    // Se já existir lançamento no Contas a Receber com o mesmo Nº Documento, ignora
-                    if (docsExistentes.Contains(idPedido))
+                    // Evita duplicidade na tabela pedidos_venda pelo NrPedidoExterno
+                    if (pedidosExternosExistentes.Contains(idPedido))
                     {
                         resultado.IgnoradosJaExistentes++;
                         continue;
                     }
 
-                    // Se já existir lançamento no Caixa com o mesmo Nº Documento, ignora
-                    if (docsExistentesNoCaixa.Contains(idPedido))
+                    // Obtém a primeira data prevista de envio válida do pedido
+                    DateTime dataEmissao = default;
+                    bool encontrouData = false;
+                    foreach (var l in linhasPedido)
                     {
-                        resultado.IgnoradosJaNoCaixa++;
-                        continue;
+                        if (TryParseDataExcel(l.DataEnvioTexto, out DateTime dt))
+                        {
+                            dataEmissao = dt.Date;
+                            encontrouData = true;
+                            break;
+                        }
                     }
 
-                    string dataEnvioTexto = ObterCelula(row, idxDataEnvio).Trim();
-                    if (!TryParseDataExcel(dataEnvioTexto, out DateTime dataLancamento))
+                    if (!encontrouData)
                     {
                         resultado.IgnoradosSemDataEnvio++;
                         continue;
                     }
 
-                    // Valor Liquido = Valor Total - TCM - TSL - 0,40 - (10% do Valor Total)
-                    decimal valorLiquido = Math.Round(
-                        valorTotal - tcm - tsl - 0.40m - (valorTotal * 0.10m),
-                        2,
-                        MidpointRounding.AwayFromZero);
+                    string pedidoVendaUuid = Guid.NewGuid().ToString();
+                    var itensGerados = MontarItensPedidoShopee(
+                        db,
+                        pedidoVendaUuid,
+                        usuarioUuid,
+                        linhasPedido,
+                        produtosPorCodigoInterno,
+                        produtosPorDescricao,
+                        resultado);
 
-                    DateTime dataVencimento = dataLancamento.Date.AddDays(IntervaloDiasPadrao);
-                    string loteUuid = Guid.NewGuid().ToString();
-                    string contaPRUuid = Guid.NewGuid().ToString();
+                    if (itensGerados.Count == 0)
+                        continue;
+
+                    decimal totalVendaPedido = Math.Round(itensGerados.Sum(x => x.ValorVenda * x.Quantidade), 2, MidpointRounding.AwayFromZero);
+                    decimal totalDescontosPedido = Math.Round(itensGerados.Sum(x => x.Descontos), 2, MidpointRounding.AwayFromZero);
+                    decimal totalAcrescimosPedido = Math.Round(itensGerados.Sum(x => x.Acrescimos), 2, MidpointRounding.AwayFromZero);
+                    decimal valorLiquidoPedido = Math.Round(itensGerados.Sum(x => x.ValorLiquido), 2, MidpointRounding.AwayFromZero);
+
+                    string nrPedidoExterno = idPedido.Length > 50 ? idPedido.Substring(0, 50) : idPedido;
                     string numeroDoc = idPedido.Length > 35 ? idPedido.Substring(0, 35) : idPedido;
-                    string descricao = $"Pedido {idPedido}";
-                    if (descricao.Length > 150)
-                        descricao = descricao.Substring(0, 150);
+                    string descricaoPedido = $"Pedido {idPedido}";
+                    if (descricaoPedido.Length > 150)
+                        descricaoPedido = descricaoPedido.Substring(0, 150);
 
-                    var novaConta = new ContaPR
+                    string? contaPRVinculadaUuid = null;
+
+                    // Verifica se já existe no Contas a Receber ou no Caixa para não duplicar o financeiro
+                    if (contasPRExistentesPorDoc.TryGetValue(idPedido, out string? existentePRUuid))
                     {
-                        ContasPRUuid = contaPRUuid,
-                        LoteUuid = loteUuid,
-                        Tipo = "R",
+                        contaPRVinculadaUuid = existentePRUuid;
+                        resultado.ContasPRJaExistentes++;
+                    }
+                    else if (docsExistentesNoCaixa.Contains(idPedido))
+                    {
+                        resultado.IgnoradosJaNoCaixa++;
+                    }
+                    else
+                    {
+                        DateTime dataVencimento = dataEmissao.AddDays(IntervaloDiasPadrao);
+                        string loteUuid = Guid.NewGuid().ToString();
+                        string contaPRUuid = Guid.NewGuid().ToString();
+
+                        var novaConta = new ContaPR
+                        {
+                            ContasPRUuid = contaPRUuid,
+                            LoteUuid = loteUuid,
+                            Tipo = "R",
+                            UsuarioUuid = usuarioUuid,
+                            ContaUuid = contaShopee.ContaUuid,
+                            CategoriaUuid = categoriaShopee.CategoriaUuid,
+                            EntidadeUuid = entidadeShopee.EntidadeUuid,
+                            Descricao = descricaoPedido,
+                            NumeroDocumento = numeroDoc,
+                            DataLancamento = dataEmissao,
+                            DataVencimento = dataVencimento,
+                            ValorBase = valorLiquidoPedido,
+                            ModoParcelamento = "R",
+                            NumeroParcela = 1,
+                            TotalParcelas = 1,
+                            IntervaloDias = IntervaloDiasPadrao,
+                            Valor = valorLiquidoPedido,
+                            Multa = 0m,
+                            Juro = 0m,
+                            Acrescimo = 0m,
+                            Desconto = 0m,
+                            ValorPago = 0m,
+                            DataPagamento = null,
+                            LancamentoBaixaUuid = null,
+                            ContaSobraUuid = null,
+                            CriadoEm = DateTime.UtcNow,
+                            UpdatedAt = DateTime.UtcNow
+                        };
+
+                        db.Set<ContaPR>().Add(novaConta);
+
+                        if (possuiTabelaParcelas)
+                        {
+                            db.Set<ContaPRParcela>().Add(new ContaPRParcela
+                            {
+                                ParcelaUuid = Guid.NewGuid().ToString(),
+                                LoteUuid = loteUuid,
+                                ContasPRUuid = contaPRUuid,
+                                NumeroParcela = 1,
+                                TotalParcelas = 1,
+                                ModoParcelamento = "R",
+                                IntervaloDias = IntervaloDiasPadrao,
+                                ValorBase = valorLiquidoPedido,
+                                DataVencimento = dataVencimento,
+                                ValorParcela = valorLiquidoPedido,
+                                NumeroDocumento = numeroDoc,
+                                CriadoEm = DateTime.UtcNow,
+                                UpdatedAt = DateTime.UtcNow
+                            });
+                        }
+
+                        contaPRVinculadaUuid = contaPRUuid;
+                        contasPRExistentesPorDoc[idPedido] = contaPRUuid;
+                        resultado.ContasPRCriadas++;
+                    }
+
+                    var novoPedido = new PedidoVenda
+                    {
+                        PedidoVendaUuid = pedidoVendaUuid,
                         UsuarioUuid = usuarioUuid,
-                        ContaUuid = contaShopee.ContaUuid,
-                        CategoriaUuid = categoriaShopee.CategoriaUuid,
+                        NrPedidoExterno = nrPedidoExterno,
+                        DataEmissao = dataEmissao,
                         EntidadeUuid = entidadeShopee.EntidadeUuid,
-                        Descricao = descricao,
-                        NumeroDocumento = numeroDoc,
-                        DataLancamento = dataLancamento.Date,
-                        DataVencimento = dataVencimento,
-                        ValorBase = valorLiquido,
-                        ModoParcelamento = "R",
-                        NumeroParcela = 1,
-                        TotalParcelas = 1,
-                        IntervaloDias = IntervaloDiasPadrao,
-                        Valor = valorLiquido,
-                        Multa = 0m,
-                        Juro = 0m,
-                        Acrescimo = 0m,
-                        Desconto = 0m,
-                        ValorPago = 0m,
-                        DataPagamento = null,
-                        LancamentoBaixaUuid = null,
-                        ContaSobraUuid = null,
+                        IntermediarioUuid = entidadeShopee.EntidadeUuid,
+                        Descricao = descricaoPedido,
+                        TotalVenda = totalVendaPedido,
+                        TotalDescontos = totalDescontosPedido,
+                        TotalAcrescimos = totalAcrescimosPedido,
+                        ValorLiquido = valorLiquidoPedido,
+                        PrazoPagamentoDias = IntervaloDiasPadrao,
+                        CategoriaUuid = categoriaShopee.CategoriaUuid,
+                        ContaUuid = contaShopee.ContaUuid,
+                        ContasPRUuid = contaPRVinculadaUuid,
                         CriadoEm = DateTime.UtcNow,
                         UpdatedAt = DateTime.UtcNow
                     };
 
-                    db.Set<ContaPR>().Add(novaConta);
-
-                    if (possuiTabelaParcelas)
+                    db.PedidosVenda.Add(novoPedido);
+                    foreach (var itemPedido in itensGerados)
                     {
-                        db.Set<ContaPRParcela>().Add(new ContaPRParcela
-                        {
-                            ParcelaUuid = Guid.NewGuid().ToString(),
-                            LoteUuid = loteUuid,
-                            ContasPRUuid = contaPRUuid,
-                            NumeroParcela = 1,
-                            TotalParcelas = 1,
-                            ModoParcelamento = "R",
-                            IntervaloDias = IntervaloDiasPadrao,
-                            ValorBase = valorLiquido,
-                            DataVencimento = dataVencimento,
-                            ValorParcela = valorLiquido,
-                            NumeroDocumento = numeroDoc,
-                            CriadoEm = DateTime.UtcNow,
-                            UpdatedAt = DateTime.UtcNow
-                        });
+                        db.PedidosVendaItens.Add(itemPedido);
                     }
 
-                    docsExistentes.Add(idPedido);
+                    pedidosExternosExistentes.Add(idPedido);
                     resultado.Importados++;
-                    resultado.TotalValorLiquidoImportado += valorLiquido;
+                    resultado.ItensImportados += itensGerados.Count;
+                    resultado.TotalValorLiquidoImportado += valorLiquidoPedido;
                 }
 
                 db.SaveChanges();
@@ -254,9 +402,244 @@ namespace ContaMobi.Services
             return resultado;
         }
 
+        private static List<PedidoVendaItem> MontarItensPedidoShopee(
+            AppDbContext db,
+            string pedidoVendaUuid,
+            string usuarioUuid,
+            List<LinhaPedidoShopeeRaw> linhasPedido,
+            Dictionary<string, Produto> produtosPorCodigoInterno,
+            Dictionary<string, Produto> produtosPorDescricao,
+            ResultadoImportacaoShopee resultado)
+        {
+            int n = linhasPedido.Count;
+            var brutosItens = new decimal[n];
+            var precosUnitarios = new decimal[n];
+
+            for (int idx = 0; idx < n; idx++)
+            {
+                var l = linhasPedido[idx];
+                decimal preco = l.PrecoAcordado > 0m
+                    ? l.PrecoAcordado
+                    : (l.Quantidade > 0m ? Math.Round(l.ValorTotal / l.Quantidade, 2, MidpointRounding.AwayFromZero) : l.ValorTotal);
+
+                precosUnitarios[idx] = Math.Round(Math.Max(0m, preco), 2, MidpointRounding.AwayFromZero);
+                brutosItens[idx] = Math.Round(precosUnitarios[idx] * l.Quantidade, 2, MidpointRounding.AwayFromZero);
+            }
+
+            decimal somaBrutoItens = brutosItens.Sum();
+
+            bool mesmoValorTotalEmTodas = n > 1 &&
+                linhasPedido.Select(x => Math.Round(x.ValorTotal, 2)).Distinct().Count() == 1;
+
+            bool mesmasTaxasEmTodas = n > 1 &&
+                linhasPedido.Select(x => (Math.Round(x.Tcm, 2), Math.Round(x.Tsl, 2))).Distinct().Count() == 1;
+
+            // Define os pesos proporcionais de cada item para rateio de taxas do pedido
+            var pesos = new decimal[n];
+            for (int idx = 0; idx < n; idx++)
+            {
+                pesos[idx] = somaBrutoItens > 0m ? (brutosItens[idx] / somaBrutoItens) : (1m / n);
+            }
+
+            // Calcula baseCalculo, TCM, TSL e taxa fixa de R$ 0,40 por item garantindo fechamento exato dos centavos
+            var basesCalculo = new decimal[n];
+            var tcms = new decimal[n];
+            var tsls = new decimal[n];
+            var taxasFixas = new decimal[n];
+
+            if (n == 1)
+            {
+                basesCalculo[0] = linhasPedido[0].ValorTotal > 0m ? linhasPedido[0].ValorTotal : brutosItens[0];
+                tcms[0] = linhasPedido[0].Tcm;
+                tsls[0] = linhasPedido[0].Tsl;
+                taxasFixas[0] = 0.40m;
+            }
+            else if (mesmoValorTotalEmTodas)
+            {
+                decimal totalPedido = linhasPedido[0].ValorTotal;
+                decimal tcmPedido = linhasPedido[0].Tcm;
+                decimal tslPedido = linhasPedido[0].Tsl;
+
+                decimal acumBase = 0m;
+                decimal acumTcm = 0m;
+                decimal acumTsl = 0m;
+                decimal acumFixa = 0m;
+
+                for (int idx = 0; idx < n; idx++)
+                {
+                    if (idx < n - 1)
+                    {
+                        basesCalculo[idx] = Math.Round(totalPedido * pesos[idx], 2, MidpointRounding.AwayFromZero);
+                        tcms[idx] = mesmasTaxasEmTodas
+                            ? Math.Round(tcmPedido * pesos[idx], 2, MidpointRounding.AwayFromZero)
+                            : linhasPedido[idx].Tcm;
+                        tsls[idx] = mesmasTaxasEmTodas
+                            ? Math.Round(tslPedido * pesos[idx], 2, MidpointRounding.AwayFromZero)
+                            : linhasPedido[idx].Tsl;
+                        taxasFixas[idx] = Math.Round(0.40m * pesos[idx], 2, MidpointRounding.AwayFromZero);
+
+                        acumBase += basesCalculo[idx];
+                        acumTcm += tcms[idx];
+                        acumTsl += tsls[idx];
+                        acumFixa += taxasFixas[idx];
+                    }
+                    else
+                    {
+                        basesCalculo[idx] = Math.Round(totalPedido - acumBase, 2, MidpointRounding.AwayFromZero);
+                        tcms[idx] = mesmasTaxasEmTodas
+                            ? Math.Round(tcmPedido - acumTcm, 2, MidpointRounding.AwayFromZero)
+                            : linhasPedido[idx].Tcm;
+                        tsls[idx] = mesmasTaxasEmTodas
+                            ? Math.Round(tslPedido - acumTsl, 2, MidpointRounding.AwayFromZero)
+                            : linhasPedido[idx].Tsl;
+                        taxasFixas[idx] = Math.Round(0.40m - acumFixa, 2, MidpointRounding.AwayFromZero);
+                    }
+                }
+            }
+            else
+            {
+                // Cada linha já traz o Valor Total individual daquele produto
+                decimal acumFixa = 0m;
+                for (int idx = 0; idx < n; idx++)
+                {
+                    basesCalculo[idx] = linhasPedido[idx].ValorTotal > 0m ? linhasPedido[idx].ValorTotal : brutosItens[idx];
+                    tcms[idx] = linhasPedido[idx].Tcm;
+                    tsls[idx] = linhasPedido[idx].Tsl;
+
+                    if (idx < n - 1)
+                    {
+                        taxasFixas[idx] = Math.Round(0.40m * pesos[idx], 2, MidpointRounding.AwayFromZero);
+                        acumFixa += taxasFixas[idx];
+                    }
+                    else
+                    {
+                        taxasFixas[idx] = Math.Round(0.40m - acumFixa, 2, MidpointRounding.AwayFromZero);
+                    }
+                }
+            }
+
+            var itens = new List<PedidoVendaItem>(n);
+
+            for (int idx = 0; idx < n; idx++)
+            {
+                var l = linhasPedido[idx];
+                var produto = ResolverOuCriarProduto(
+                    db,
+                    usuarioUuid,
+                    l.SkuPrincipal,
+                    l.NomeProduto,
+                    precosUnitarios[idx],
+                    produtosPorCodigoInterno,
+                    produtosPorDescricao,
+                    resultado);
+
+                // Valor Liquido = Base - TCM - TSL - TaxaFixaRateada - (10% da Base)
+                decimal valorLiquidoItem = Math.Round(
+                    basesCalculo[idx] - tcms[idx] - tsls[idx] - taxasFixas[idx] - (basesCalculo[idx] * 0.10m),
+                    2,
+                    MidpointRounding.AwayFromZero);
+
+                if (valorLiquidoItem < 0m)
+                    valorLiquidoItem = 0m;
+
+                // Diferença entre o bruto (Preço acordado * Qtd) e o líquido vai como Desconto (ou Acréscimo se negativo)
+                decimal diferenca = Math.Round(brutosItens[idx] - valorLiquidoItem, 2, MidpointRounding.AwayFromZero);
+                decimal descontos = diferenca >= 0m ? diferenca : 0m;
+                decimal acrescimos = diferenca < 0m ? Math.Abs(diferenca) : 0m;
+
+                itens.Add(new PedidoVendaItem
+                {
+                    PedidoVendaItemUuid = Guid.NewGuid().ToString(),
+                    PedidoVendaUuid = pedidoVendaUuid,
+                    UsuarioUuid = usuarioUuid,
+                    ProdutoUuid = produto.ProdutoUuid,
+                    Quantidade = Math.Round(l.Quantidade, 3, MidpointRounding.AwayFromZero),
+                    ValorVenda = precosUnitarios[idx],
+                    Descontos = descontos,
+                    Acrescimos = acrescimos,
+                    ValorLiquido = valorLiquidoItem,
+                    DataCadastro = DateTime.Today
+                });
+            }
+
+            return itens;
+        }
+
+        private static Produto ResolverOuCriarProduto(
+            AppDbContext db,
+            string usuarioUuid,
+            string skuPrincipal,
+            string nomeProduto,
+            decimal precoAcordado,
+            Dictionary<string, Produto> produtosPorCodigoInterno,
+            Dictionary<string, Produto> produtosPorDescricao,
+            ResultadoImportacaoShopee resultado)
+        {
+            string skuLimpo = (skuPrincipal ?? string.Empty).Trim();
+            bool skuValido = !string.IsNullOrWhiteSpace(skuLimpo) && skuLimpo != "-";
+
+            // 1. Busca pelo Código Interno (correspondente a 'Nº de referência do SKU principal')
+            if (skuValido && produtosPorCodigoInterno.TryGetValue(skuLimpo, out Produto? prodPorSku))
+                return prodPorSku;
+
+            // 2. Fallback: busca pela descrição do produto caso o SKU no anúncio seja '-'
+            if (!string.IsNullOrWhiteSpace(nomeProduto))
+            {
+                string descNorm = Normalizar(nomeProduto);
+                if (produtosPorDescricao.TryGetValue(descNorm, out Produto? prodPorDesc))
+                    return prodPorDesc;
+            }
+
+            // 3. Caso ainda não exista no cadastro, cria automaticamente para não quebrar a FK
+            string? codInternoNovo = skuValido
+                ? (skuLimpo.Length > 20 ? skuLimpo.Substring(0, 20) : skuLimpo)
+                : null;
+
+            if (codInternoNovo != null && produtosPorCodigoInterno.ContainsKey(codInternoNovo))
+                codInternoNovo = null;
+
+            string descricaoNova = !string.IsNullOrWhiteSpace(nomeProduto)
+                ? nomeProduto.Trim()
+                : (skuValido ? $"Produto Shopee {skuLimpo}" : "Produto Shopee Sem SKU");
+
+            if (descricaoNova.Length > 120)
+                descricaoNova = descricaoNova.Substring(0, 120);
+
+            var novoProduto = new Produto
+            {
+                ProdutoUuid = Guid.NewGuid().ToString(),
+                UsuarioUuid = usuarioUuid,
+                CategoriaProUuid = null,
+                CodigoBarras = null,
+                CodigoInterno = codInternoNovo,
+                CodigoExterno = null,
+                Descricao = descricaoNova,
+                ValorCompra = 0m,
+                ValorVenda = precoAcordado,
+                ValorLiquido = 0m,
+                DataUpdate = DateTime.Today
+            };
+
+            db.Produtos.Add(novoProduto);
+
+            if (!string.IsNullOrWhiteSpace(codInternoNovo))
+                produtosPorCodigoInterno[codInternoNovo] = novoProduto;
+
+            string novaDescNorm = Normalizar(descricaoNova);
+            if (!produtosPorDescricao.ContainsKey(novaDescNorm))
+                produtosPorDescricao[novaDescNorm] = novoProduto;
+
+            resultado.ProdutosCriadosAutomaticamente++;
+            return novoProduto;
+        }
+
         private static string ObterUsuarioUuidLocal(AppDbContext db)
         {
-            string? u = db.Set<ContaPR>()
+            string? u = App.SupabaseClient?.Auth.CurrentUser?.Id;
+            if (!string.IsNullOrWhiteSpace(u))
+                return u;
+
+            u = db.Set<ContaPR>()
                 .AsNoTracking()
                 .Where(c => c.UsuarioUuid != null && c.UsuarioUuid != "")
                 .Select(c => c.UsuarioUuid)
@@ -283,7 +666,6 @@ namespace ContaMobi.Services
             using var fs = new FileStream(caminhoArquivo, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             using var zip = new ZipArchive(fs, ZipArchiveMode.Read);
 
-            // 1. Lê sharedStrings.xml se existir (arquivos salvos no Excel)
             var sharedStrings = new List<string>();
             var entryShared = zip.GetEntry("xl/sharedStrings.xml");
             if (entryShared != null)
@@ -301,7 +683,6 @@ namespace ContaMobi.Services
                 }
             }
 
-            // 2. Resolve o caminho real da aba (ex.: xl/worksheets/sheet2.xml na Shopee)
             string caminhoSheet = ResolverCaminhoPrimeiraAba(zip);
             var entrySheet = zip.GetEntry(caminhoSheet)
                 ?? throw new InvalidOperationException($"Aba da planilha não encontrada ({caminhoSheet}).");
@@ -480,7 +861,6 @@ namespace ContaMobi.Services
             if (DateTime.TryParse(texto, _culturaPtBr, DateTimeStyles.None, out data))
                 return true;
 
-            // Caso o arquivo tenha sido salvo no Excel convertendo data para número serial
             if (double.TryParse(texto, NumberStyles.Any, CultureInfo.InvariantCulture, out double serial) &&
                 serial > 20000 && serial < 90000)
             {

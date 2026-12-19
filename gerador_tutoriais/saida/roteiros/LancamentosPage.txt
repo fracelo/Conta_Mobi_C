@@ -1,0 +1,7 @@
+Seja bem-vindo ao tutorial do Conta Mobi. Hoje vamos conhecer a tela de Lançamentos em Conta Corrente, responsável por centralizar o controle de extratos, entradas, saídas, conciliações e saldos acumulados de suas contas.
+
+No topo da tela, você encontra os principais botões de ação e atalhos rápidos. Para incluir um novo lançamento, utilize o botão correspondente ou pressione a tecla F2. Se precisar movimentar valores entre suas contas, o botão de transferência acionado pela tecla F4 realiza essa operação de forma neutra, sem afetar o orçamento. Já o botão de extrato em PDF, ativado por F6, permite gerar relatórios fiéis aos filtros aplicados.
+
+Abaixo do cabeçalho, a barra de filtros possibilita refinar a visualização por conta corrente específica e por períodos pré-definidos, como hoje, esta semana, este mês ou datas personalizadas. Há também um campo de busca geral para localizar rapidamente lançamentos por descrição, valor, documento ou categoria, com o atalho F3 para aplicar a pesquisa. 
+
+A listagem principal exibe o histórico detalhado com o saldo anterior e o saldo acumulado após cada movimentação, permitindo conferir a situação financeira em tempo real. Ao abrir a janela de inclusão de lançamentos, você seleciona a conta, preenche a data, informa o tipo de débito ou crédito, define a categoria, o valor e os dados do documento. Na janela de transferência, basta indicar a conta de origem, a conta de destino, a data, o valor e opcionalmente uma observação, garantindo total controle e agilidade no seu dia a dia financeiro.

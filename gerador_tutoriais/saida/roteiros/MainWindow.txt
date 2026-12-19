@@ -1,0 +1,5 @@
+Bem-vindo ao tutorial do sistema Conta Mobi. A tela inicial e dashboard foi desenvolvida para oferecer uma visão geral rápida e integrada da sua saúde financeira logo ao abrir o sistema. No topo, o cabeçalho exibe o módulo atual, o plano ativo da sua assinatura, a data do sistema e o status da conexão. 
+
+Na lateral esquerda, você encontra o menu completo de navegação que organiza todas as áreas do sistema, divididas entre cadastros, movimentos, planejamento financeiro e operações de vendas e estoque. O painel central exibe blocos consolidados com indicadores essenciais, como o saldo total em contas, receitas e despesas do mês, além de gráficos interativos de fluxo de caixa, orçamento e faturas de cartões. 
+
+Esta tela funciona como seu painel de controle principal. Através dela, você monitora os números mais importantes do seu negócio ou finanças pessoais em tempo real, facilitando a tomada de decisões rápidas e o acesso direto aos demais módulos de inclusão e lançamento do sistema.

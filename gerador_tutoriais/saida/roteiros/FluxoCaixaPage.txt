@@ -1,0 +1,5 @@
+Bem-vindo ao tutorial da tela de Fluxo de Caixa Projetado no Conta Mobi. Esta ferramenta foi desenvolvida para ajudar você a planejar o futuro financeiro do seu negócio, cruzando o saldo atual das contas com as previsões de valores a receber e a pagar.
+
+No topo da tela, você pode alternar facilmente entre as visões diária, semanal ou mensal dos seus lançamentos. Logo abaixo, utilize os filtros para selecionar uma conta corrente específica, definir o horizonte de projeção desejado ou informar um período personalizado com datas de início e término. A opção de incluir títulos atrasados e ocultar períodos sem movimentação também está disponível para refinar sua análise.
+
+Os cartões de resumo exibem de forma consolidada o saldo das contas para o dia de hoje, o total a receber, o total a pagar e o saldo final projetado para o período. Para atualizar as informações após alterar qualquer filtro, basta clicar no botão de gerar fluxo ou utilizar o atalho de teclado F3. A tabela principal detalha todas as movimentações linha a linha, permitindo um acompanhamento prático e seguro das finanças da sua empresa.

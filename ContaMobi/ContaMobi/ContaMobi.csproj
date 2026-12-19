@@ -25,6 +25,8 @@
     <None Remove="Views\BandeirasPage.xaml" />
     <None Remove="Views\CartaoCreditoEditWindow.xaml" />
     <None Remove="Views\CartoesCreditoPage.xaml" />
+    <None Remove="Views\CategoriaProdutoEditWindow.xaml" />
+    <None Remove="Views\CategoriasProdutosPage.xaml" />
     <None Remove="Views\ContasPRBaixaWindow.xaml" />
     <None Remove="Views\FaturaDetalhesWindow.xaml" />
     <None Remove="Views\FaturaPagamentoWindow.xaml" />
@@ -34,6 +36,10 @@
     <None Remove="Views\LancamentosCartaoPage.xaml" />
     <None Remove="Views\OrcamentoEditWindow.xaml" />
     <None Remove="Views\OrcamentosPage.xaml" />
+    <None Remove="Views\PedidosVendaPage.xaml" />
+    <None Remove="Views\PedidoVendaEditWindow.xaml" />
+    <None Remove="Views\ProdutoEditWindow.xaml" />
+    <None Remove="Views\ProdutosPage.xaml" />
     <None Remove="Views\SobrePage.xaml" />
     <None Remove="Views\TransferenciaWindow.xaml" />
     <None Remove="Views\VisualizadorPdfPage.xaml" />
@@ -122,6 +128,42 @@
     <Content Update="Assets\AppIcon.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Update="Views\PedidoVendaEditWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Update="Views\PedidosVendaPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Update="Views\CategoriaProdutoEditWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Update="Views\CategoriasProdutosPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Update="Views\ProdutoEditWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Update="Views\ProdutosPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
   </ItemGroup>
 
   <ItemGroup>

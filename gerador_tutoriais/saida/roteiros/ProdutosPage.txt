@@ -1,0 +1,7 @@
+Bem-vindo ao tutorial do Conta Mobi. Hoje vamos conhecer a tela de cadastro de produtos, central para o controle do seu estoque e precificação. 
+
+Nesta tela, você visualiza todos os produtos cadastrados em uma lista detalhada contendo códigos, descrições, categorias, valores de compra e de venda, além de margens líquidas e datas de atualização. Para facilitar o dia a dia, utilize o campo de busca rápida por descrição ou códigos, ou filtre os itens por categoria através do menu superior. 
+
+Para incluir um novo item, basta clicar no botão de inserção ou pressionar a tecla F2 no seu teclado. O sistema abrirá uma janela onde você preencherá a descrição, definirá ou criará uma nova categoria, informará os códigos interno, externo ou de barras, além dos valores financeiros e as quantidades em estoque. 
+
+Para alterar um produto já existente, dê um duplo clique na linha desejada ou clique no botão de edição. Você também pode excluir registros facilmente selecionando a linha e pressionando a tecla delete. Utilize a tecla F3 sempre que precisar atualizar a listagem na tela.

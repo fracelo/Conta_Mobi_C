@@ -1394,6 +1394,311 @@ namespace ContaMobi.Models
     }
 
     // =========================================================================
+    // MÓDULO DE PRODUTOS
+    // =========================================================================
+
+    [Table("categorias_produtos")]
+    public class CategoriaProduto
+    {
+        [Key]
+        [MaxLength(36)]
+        [Column("categoriaprouuid")]
+        public string CategoriaProUuid { get; set; } = Guid.NewGuid().ToString();
+
+        [Required]
+        [MaxLength(36)]
+        [Column("usuariouuid")]
+        public string UsuarioUuid { get; set; } = string.Empty;
+
+        [Required]
+        [Column("descricao")]
+        public string Descricao { get; set; } = string.Empty;
+
+        public override string ToString() => Descricao ?? string.Empty;
+    }
+
+    [Table("produtos")]
+    public class Produto
+    {
+        [Key]
+        [MaxLength(36)]
+        [Column("produtouuid")]
+        public string ProdutoUuid { get; set; } = Guid.NewGuid().ToString();
+
+        [Required]
+        [MaxLength(36)]
+        [Column("usuariouuid")]
+        public string UsuarioUuid { get; set; } = string.Empty;
+
+        [MaxLength(36)]
+        [Column("categoriaprouuid")]
+        public string? CategoriaProUuid { get; set; }
+
+        [Column("codigo_barras")]
+        public string? CodigoBarras { get; set; }
+
+        [MaxLength(12)]
+        [Column("codigo_interno")]
+        public string? CodigoInterno { get; set; }
+
+        [MaxLength(20)]
+        [Column("codigo_externo")]
+        public string? CodigoExterno { get; set; }
+
+        [Required]
+        [MaxLength(120)]
+        [Column("descricao")]
+        public string Descricao { get; set; } = string.Empty;
+
+        [Column("valor_compra", TypeName = "decimal(12,2)")]
+        public decimal ValorCompra { get; set; } = 0.00m;
+
+        [Column("valor_venda", TypeName = "decimal(12,2)")]
+        public decimal ValorVenda { get; set; } = 0.00m;
+
+        [Column("valor_liquido", TypeName = "decimal(12,2)")]
+        public decimal ValorLiquido { get; set; } = 0.00m;
+
+        [Required]
+        [Column("data_update")]
+        public DateTime DataUpdate { get; set; } = DateTime.Today;
+
+        [ForeignKey("CategoriaProUuid")]
+        public virtual CategoriaProduto? CategoriaProduto { get; set; }
+
+        [NotMapped]
+        public string NomeCategoria => CategoriaProduto?.Descricao ?? "-";
+
+        [NotMapped]
+        public string ValorVendaFormatado => ValorVenda.ToString("C2", new CultureInfo("pt-BR"));
+
+        [NotMapped]
+        public string CodigoInternoFormatado => string.IsNullOrWhiteSpace(CodigoInterno) ? "-" : CodigoInterno;
+
+        [NotMapped]
+        public string CodigoExternoFormatado => string.IsNullOrWhiteSpace(CodigoExterno) ? "-" : CodigoExterno;
+
+        [NotMapped]
+        public string CodigoBarrasFormatado => string.IsNullOrWhiteSpace(CodigoBarras) ? "-" : CodigoBarras;
+
+        [NotMapped]
+        public string ValorCompraFormatado => ValorCompra.ToString("C2", new CultureInfo("pt-BR"));
+
+        [NotMapped]
+        public string ValorLiquidoFormatado => ValorLiquido.ToString("C2", new CultureInfo("pt-BR"));
+
+        [NotMapped]
+        public string DataUpdateFormatada => DataUpdate.ToString("dd/MM/yyyy");
+
+        public override string ToString() => Descricao ?? string.Empty;
+    }
+
+    // =========================================================================
+    // MÓDULO DE PEDIDOS DE VENDA
+    // =========================================================================
+
+    [Table("pedidos_venda")]
+    public class PedidoVenda
+    {
+        [Key]
+        [MaxLength(36)]
+        [Column("pedidovendauuid")]
+        public string PedidoVendaUuid { get; set; } = Guid.NewGuid().ToString();
+
+        [Required]
+        [MaxLength(36)]
+        [Column("usuariouuid")]
+        public string UsuarioUuid { get; set; } = string.Empty;
+
+        [MaxLength(50)]
+        [Column("nr_pedido_externo")]
+        public string? NrPedidoExterno { get; set; }
+
+        [Required]
+        [Column("data_emissao")]
+        public DateTime DataEmissao { get; set; } = DateTime.Today;
+
+        [MaxLength(36)]
+        [Column("entidadeuuid")]
+        public string? EntidadeUuid { get; set; }
+
+        [MaxLength(36)]
+        [Column("intermediariouuid")]
+        public string? IntermediarioUuid { get; set; }
+
+        [Required]
+        [MaxLength(150)]
+        [Column("descricao")]
+        public string Descricao { get; set; } = string.Empty;
+
+        [Column("total_venda", TypeName = "decimal(12,2)")]
+        public decimal TotalVenda { get; set; } = 0.00m;
+
+        [Column("total_descontos", TypeName = "decimal(12,2)")]
+        public decimal TotalDescontos { get; set; } = 0.00m;
+
+        [Column("total_acrescimos", TypeName = "decimal(12,2)")]
+        public decimal TotalAcrescimos { get; set; } = 0.00m;
+
+        [Column("valor_liquido", TypeName = "decimal(12,2)")]
+        public decimal ValorLiquido { get; set; } = 0.00m;
+
+        [Column("prazo_pagamento_dias")]
+        public int PrazoPagamentoDias { get; set; } = 0;
+
+        // Vínculo com o Financeiro (Contas a Receber)
+        [MaxLength(36)]
+        [Column("categoriauuid")]
+        public string? CategoriaUuid { get; set; }
+
+        [MaxLength(36)]
+        [Column("contauuid")]
+        public string? ContaUuid { get; set; }
+
+        [MaxLength(36)]
+        [Column("contaspruuid")]
+        public string? ContasPRUuid { get; set; }
+
+        [Column("criado_em")]
+        public DateTime? CriadoEm { get; set; } = DateTime.UtcNow;
+
+        [Column("updated_at")]
+        public DateTime? UpdatedAt { get; set; } = DateTime.UtcNow;
+
+        [ForeignKey("EntidadeUuid")]
+        public virtual Entidade? Entidade { get; set; }
+
+        [ForeignKey("IntermediarioUuid")]
+        public virtual Entidade? Intermediario { get; set; }
+
+        [ForeignKey("CategoriaUuid")]
+        public virtual Categoria? Categoria { get; set; }
+
+        [ForeignKey("ContaUuid")]
+        public virtual ContaCorrente? ContaCorrente { get; set; }
+
+        [ForeignKey("ContasPRUuid")]
+        public virtual ContaPR? ContaPR { get; set; }
+
+        public virtual ICollection<PedidoVendaItem> Itens { get; set; } = new List<PedidoVendaItem>();
+
+        [NotMapped]
+        public string DataEmissaoFormatada => DataEmissao.ToString("dd/MM/yyyy");
+
+        [NotMapped]
+        public DateTime DataVencimentoPrevista => DataEmissao.Date.AddDays(Math.Max(0, PrazoPagamentoDias));
+
+        [NotMapped]
+        public string DataVencimentoFormatada => DataVencimentoPrevista.ToString("dd/MM/yyyy");
+
+        [NotMapped]
+        public string NomeEntidade => Entidade?.NomeRazao ?? "-";
+
+        [NotMapped]
+        public string NomeIntermediario => Intermediario?.NomeRazao ?? "-";
+
+        [NotMapped]
+        public string TotalVendaFormatado => TotalVenda.ToString("C2", new CultureInfo("pt-BR"));
+
+        [NotMapped]
+        public string TotalDescontosFormatado => TotalDescontos.ToString("C2", new CultureInfo("pt-BR"));
+
+        [NotMapped]
+        public string TotalAcrescimosFormatado => TotalAcrescimos.ToString("C2", new CultureInfo("pt-BR"));
+
+        [NotMapped]
+        public string ValorLiquidoFormatado => ValorLiquido.ToString("C2", new CultureInfo("pt-BR"));
+
+        [NotMapped]
+        public string PrazoFormatado => PrazoPagamentoDias <= 0 ? "À vista" : $"{PrazoPagamentoDias} dia(s)";
+
+        [NotMapped]
+        public string StatusFinanceiroTexto => ContaPR == null ? "PENDENTE" : ContaPR.StatusTexto;
+
+        [NotMapped]
+        public string StatusFinanceiroCor => ContaPR == null ? "#FFAA00" : ContaPR.StatusCor;
+
+        [NotMapped]
+        public string NrPedidoExternoFormatado => string.IsNullOrWhiteSpace(NrPedidoExterno) ? "-" : NrPedidoExterno;
+
+        public override string ToString() => Descricao ?? string.Empty;
+    }
+
+    [Table("pedidos_venda_itens")]
+    public class PedidoVendaItem
+    {
+        [Key]
+        [MaxLength(36)]
+        [Column("pedidovendaitemuuid")]
+        public string PedidoVendaItemUuid { get; set; } = Guid.NewGuid().ToString();
+
+        [Required]
+        [MaxLength(36)]
+        [Column("pedidovendauuid")]
+        public string PedidoVendaUuid { get; set; } = string.Empty;
+
+        [Required]
+        [MaxLength(36)]
+        [Column("usuariouuid")]
+        public string UsuarioUuid { get; set; } = string.Empty;
+
+        [Required]
+        [MaxLength(36)]
+        [Column("produtouuid")]
+        public string ProdutoUuid { get; set; } = string.Empty;
+
+        [Column("quantidade", TypeName = "decimal(12,3)")]
+        public decimal Quantidade { get; set; } = 1.000m;
+
+        [Column("valor_venda", TypeName = "decimal(12,2)")]
+        public decimal ValorVenda { get; set; } = 0.00m;
+
+        [Column("descontos", TypeName = "decimal(12,2)")]
+        public decimal Descontos { get; set; } = 0.00m;
+
+        [Column("acrescimos", TypeName = "decimal(12,2)")]
+        public decimal Acrescimos { get; set; } = 0.00m;
+
+        [Column("valor_liquido", TypeName = "decimal(12,2)")]
+        public decimal ValorLiquido { get; set; } = 0.00m;
+
+        [Required]
+        [Column("data_cadastro")]
+        public DateTime DataCadastro { get; set; } = DateTime.Today;
+
+        [ForeignKey("PedidoVendaUuid")]
+        public virtual PedidoVenda? PedidoVenda { get; set; }
+
+        [ForeignKey("ProdutoUuid")]
+        public virtual Produto? Produto { get; set; }
+
+        [NotMapped]
+        public string NomeProduto => Produto?.Descricao ?? "-";
+
+        [NotMapped]
+        public string CodigoInternoProduto => Produto?.CodigoInternoFormatado ?? "-";
+
+        [NotMapped]
+        public string QuantidadeFormatada => Quantidade.ToString("N2", new CultureInfo("pt-BR"));
+
+        [NotMapped]
+        public string ValorVendaFormatado => ValorVenda.ToString("C2", new CultureInfo("pt-BR"));
+
+        [NotMapped]
+        public string DescontosFormatado => Descontos.ToString("C2", new CultureInfo("pt-BR"));
+
+        [NotMapped]
+        public string AcrescimosFormatado => Acrescimos.ToString("C2", new CultureInfo("pt-BR"));
+
+        [NotMapped]
+        public string ValorLiquidoFormatado => ValorLiquido.ToString("C2", new CultureInfo("pt-BR"));
+
+        [NotMapped]
+        public string DataCadastroFormatada => DataCadastro.ToString("dd/MM/yyyy");
+    }
+
+
+    // =========================================================================
     // VIEWMODELS DE ORÇAMENTO
     // =========================================================================
 

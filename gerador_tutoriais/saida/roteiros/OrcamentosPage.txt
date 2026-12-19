@@ -1,0 +1,7 @@
+Seja muito bem-vindo ao tutorial do Conta Mobi. Hoje vamos conhecer a tela de Orçamento Mensal, responsável pela gestão e projeção financeira em cascata de doze meses do seu planejamento.
+
+Nesta tela principal, você acompanha um panorama completo ano a ano. No topo, a barra de filtros permite selecionar o mês e o ano iniciais da sua visualização, além de contar com um campo de busca rápida para localizar meses específicos ou status. Nos botões de ação superiores, você pode atualizar os dados na hora, saltar para o período atual somado aos próximos onze meses ou exportar toda a grade para um arquivo CSV. Na listagem central, cada linha exibe o mês, o status atual, o saldo anterior, os totais de créditos e débitos e o saldo final projetado.
+
+Ao clicar no botão de incluir orçamento ou ao dar um duplo clique em qualquer linha para editar, uma janela dedicada se abre. Nela, você define o mês e o ano da competência e preenche os valores planejados para as categorias de créditos e débitos. A janela ainda oferece recursos práticos para replicar o planejamento para os próximos onze meses de forma automática e sincronizar os valores realizados com base nas movimentações do sistema.
+
+Pronto! Agora você já sabe como planejar e projetar o seu futuro financeiro com agilidade usando o Conta Mobi. Bons negócios e até o próximo vídeo.

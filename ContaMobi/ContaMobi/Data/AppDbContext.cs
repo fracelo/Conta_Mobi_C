@@ -32,6 +32,10 @@ namespace ContaMobi.Data
         public DbSet<CartaoCredito> CartoesCredito { get; set; }
         public DbSet<FaturaCartao> FaturasCartao { get; set; }
         public DbSet<LancamentoCartao> LancamentosCartao { get; set; }
+        public DbSet<CategoriaProduto> CategoriasProdutos { get; set; }
+        public DbSet<Produto> Produtos { get; set; }
+        public DbSet<PedidoVenda> PedidosVenda { get; set; }
+        public DbSet<PedidoVendaItem> PedidosVendaItens { get; set; }
 
         public AppDbContext()
         {
@@ -220,10 +224,149 @@ namespace ContaMobi.Data
 
                 GarantirColunaSqlite(conn, "cartoes_credito", "taxa_juros_rotativo", "NUMERIC(15, 4) NOT NULL DEFAULT 0.0000");
                 GarantirColunaSqlite(conn, "cartoes_credito", "tipo_taxa_juros", "TEXT NOT NULL DEFAULT 'M'");
+
+                GarantirTabelasProdutosSqlite(conn);
+                GarantirTabelasPedidosVendaSqlite(conn);
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[ERRO GARANTIR COLUNAS SQLITE]: {ex.Message}");
+            }
+        }
+
+        private static void GarantirTabelasProdutosSqlite(SqliteConnection conn)
+        {
+            try
+            {
+                using (var cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = @"
+                        CREATE TABLE IF NOT EXISTS categorias_produtos (
+                            categoriaprouuid TEXT PRIMARY KEY NOT NULL,
+                            usuariouuid TEXT NOT NULL,
+                            descricao TEXT NOT NULL
+                        );";
+                    cmd.ExecuteNonQuery();
+                }
+
+                GarantirColunaSqlite(conn, "categorias_produtos", "usuariouuid", "TEXT NOT NULL DEFAULT ''");
+
+                using (var cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = @"
+                        CREATE INDEX IF NOT EXISTS idx_categorias_produtos_usuario
+                        ON categorias_produtos (usuariouuid);
+
+                        CREATE TABLE IF NOT EXISTS produtos (
+                            produtouuid TEXT PRIMARY KEY NOT NULL,
+                            usuariouuid TEXT NOT NULL,
+                            categoriaprouuid TEXT NULL,
+                            codigo_barras TEXT NULL,
+                            codigo_interno TEXT NULL,
+                            codigo_externo TEXT NULL,
+                            descricao TEXT NOT NULL,
+                            valor_compra NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+                            valor_venda NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+                            valor_liquido NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+                            data_update TEXT NOT NULL,
+                            FOREIGN KEY (categoriaprouuid) REFERENCES categorias_produtos(categoriaprouuid)
+                        );";
+                    cmd.ExecuteNonQuery();
+                }
+
+                GarantirColunaSqlite(conn, "produtos", "valor_venda", "NUMERIC(12, 2) NOT NULL DEFAULT 0.00");
+
+                using (var cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = @"
+                        CREATE UNIQUE INDEX IF NOT EXISTS uq_produtos_codigo_interno
+                        ON produtos (codigo_interno)
+                        WHERE codigo_interno IS NOT NULL AND TRIM(codigo_interno) <> '';
+
+                        CREATE UNIQUE INDEX IF NOT EXISTS uq_produtos_codigo_externo
+                        ON produtos (codigo_externo)
+                        WHERE codigo_externo IS NOT NULL AND TRIM(codigo_externo) <> '';
+
+                        CREATE INDEX IF NOT EXISTS idx_produtos_codigo_barras
+                        ON produtos (codigo_barras);";
+                    cmd.ExecuteNonQuery();
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[ERRO GARANTIR TABELAS PRODUTOS]: {ex.Message}");
+            }
+        }
+
+        private static void GarantirTabelasPedidosVendaSqlite(SqliteConnection conn)
+        {
+            try
+            {
+                using (var cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = @"
+                        CREATE TABLE IF NOT EXISTS pedidos_venda (
+                            pedidovendauuid TEXT PRIMARY KEY NOT NULL,
+                            usuariouuid TEXT NOT NULL,
+                            nr_pedido_externo TEXT NULL,
+                            data_emissao TEXT NOT NULL,
+                            entidadeuuid TEXT NULL,
+                            intermediariouuid TEXT NULL,
+                            descricao TEXT NOT NULL,
+                            total_venda NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+                            total_descontos NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+                            total_acrescimos NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+                            valor_liquido NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+                            prazo_pagamento_dias INTEGER NOT NULL DEFAULT 0,
+                            categoriauuid TEXT NULL,
+                            contauuid TEXT NULL,
+                            contaspruuid TEXT NULL,
+                            criado_em TEXT NULL,
+                            updated_at TEXT NULL,
+                            FOREIGN KEY (entidadeuuid) REFERENCES entidades(entidadeuuid),
+                            FOREIGN KEY (intermediariouuid) REFERENCES entidades(entidadeuuid),
+                            FOREIGN KEY (categoriauuid) REFERENCES Categorias(categoriauuid),
+                            FOREIGN KEY (contauuid) REFERENCES ContasCorrentes(contauuid),
+                            FOREIGN KEY (contaspruuid) REFERENCES contas_pr(contaspruuid)
+                        );";
+                    cmd.ExecuteNonQuery();
+                }
+
+                GarantirColunaSqlite(conn, "pedidos_venda", "nr_pedido_externo", "TEXT NULL");
+
+                using (var cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = @"
+                        CREATE INDEX IF NOT EXISTS idx_pedidos_venda_usuario ON pedidos_venda (usuariouuid);
+                        CREATE INDEX IF NOT EXISTS idx_pedidos_venda_nr_externo ON pedidos_venda (nr_pedido_externo);
+                        CREATE INDEX IF NOT EXISTS idx_pedidos_venda_data ON pedidos_venda (data_emissao);
+                        CREATE INDEX IF NOT EXISTS idx_pedidos_venda_entidade ON pedidos_venda (entidadeuuid);
+                        CREATE INDEX IF NOT EXISTS idx_pedidos_venda_intermediario ON pedidos_venda (intermediariouuid);
+                        CREATE INDEX IF NOT EXISTS idx_pedidos_venda_contaspr ON pedidos_venda (contaspruuid);
+
+                        CREATE TABLE IF NOT EXISTS pedidos_venda_itens (
+                            pedidovendaitemuuid TEXT PRIMARY KEY NOT NULL,
+                            pedidovendauuid TEXT NOT NULL,
+                            usuariouuid TEXT NOT NULL,
+                            produtouuid TEXT NOT NULL,
+                            quantidade NUMERIC(12, 3) NOT NULL DEFAULT 1.000,
+                            valor_venda NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+                            descontos NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+                            acrescimos NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+                            valor_liquido NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+                            data_cadastro TEXT NOT NULL,
+                            FOREIGN KEY (pedidovendauuid) REFERENCES pedidos_venda(pedidovendauuid) ON DELETE CASCADE,
+                            FOREIGN KEY (produtouuid) REFERENCES produtos(produtouuid)
+                        );
+
+                        CREATE INDEX IF NOT EXISTS idx_pedidos_venda_itens_pedido ON pedidos_venda_itens (pedidovendauuid);
+                        CREATE INDEX IF NOT EXISTS idx_pedidos_venda_itens_produto ON pedidos_venda_itens (produtouuid);";
+                    cmd.ExecuteNonQuery();
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[ERRO GARANTIR TABELAS PEDIDOS VENDA]: {ex.Message}");
             }
         }
 
@@ -465,6 +608,101 @@ namespace ContaMobi.Data
                       .WithMany()
                       .HasForeignKey(e => e.EntidadeUuid)
                       .OnDelete(DeleteBehavior.SetNull);
+            });
+
+            modelBuilder.Entity<CategoriaProduto>(entity =>
+            {
+                entity.ToTable("categorias_produtos");
+                entity.HasKey(e => e.CategoriaProUuid);
+                entity.HasIndex(e => e.UsuarioUuid).HasDatabaseName("idx_categorias_produtos_usuario");
+            });
+
+            modelBuilder.Entity<Produto>(entity =>
+            {
+                entity.ToTable("produtos");
+                entity.HasKey(e => e.ProdutoUuid);
+                entity.Property(e => e.ValorCompra).HasColumnType("decimal(12,2)");
+                entity.Property(e => e.ValorVenda).HasColumnType("decimal(12,2)");
+                entity.Property(e => e.ValorLiquido).HasColumnType("decimal(12,2)");
+                entity.HasIndex(e => e.UsuarioUuid);
+                entity.HasIndex(e => e.CategoriaProUuid);
+                entity.HasIndex(e => e.CodigoBarras).HasDatabaseName("idx_produtos_codigo_barras");
+                entity.HasIndex(e => e.CodigoInterno)
+                      .IsUnique()
+                      .HasDatabaseName("uq_produtos_codigo_interno")
+                      .HasFilter("codigo_interno IS NOT NULL AND TRIM(codigo_interno) <> ''");
+                entity.HasIndex(e => e.CodigoExterno)
+                      .IsUnique()
+                      .HasDatabaseName("uq_produtos_codigo_externo")
+                      .HasFilter("codigo_externo IS NOT NULL AND TRIM(codigo_externo) <> ''");
+                entity.HasOne(e => e.CategoriaProduto)
+                      .WithMany()
+                      .HasForeignKey(e => e.CategoriaProUuid)
+                      .OnDelete(DeleteBehavior.SetNull);
+            });
+
+            modelBuilder.Entity<PedidoVenda>(entity =>
+            {
+                entity.ToTable("pedidos_venda");
+                entity.HasKey(e => e.PedidoVendaUuid);
+                entity.Property(e => e.TotalVenda).HasColumnType("decimal(12,2)");
+                entity.Property(e => e.TotalDescontos).HasColumnType("decimal(12,2)");
+                entity.Property(e => e.TotalAcrescimos).HasColumnType("decimal(12,2)");
+                entity.Property(e => e.ValorLiquido).HasColumnType("decimal(12,2)");
+
+                entity.HasIndex(e => e.UsuarioUuid);
+                entity.HasIndex(e => e.NrPedidoExterno).HasDatabaseName("idx_pedidos_venda_nr_externo");
+                entity.HasIndex(e => e.DataEmissao);
+                entity.HasIndex(e => e.ContasPRUuid);
+
+                entity.HasOne(e => e.Entidade)
+                      .WithMany()
+                      .HasForeignKey(e => e.EntidadeUuid)
+                      .OnDelete(DeleteBehavior.SetNull);
+
+                entity.HasOne(e => e.Intermediario)
+                      .WithMany()
+                      .HasForeignKey(e => e.IntermediarioUuid)
+                      .OnDelete(DeleteBehavior.SetNull);
+
+                entity.HasOne(e => e.Categoria)
+                      .WithMany()
+                      .HasForeignKey(e => e.CategoriaUuid)
+                      .OnDelete(DeleteBehavior.SetNull);
+
+                entity.HasOne(e => e.ContaCorrente)
+                      .WithMany()
+                      .HasForeignKey(e => e.ContaUuid)
+                      .OnDelete(DeleteBehavior.SetNull);
+
+                entity.HasOne(e => e.ContaPR)
+                      .WithMany()
+                      .HasForeignKey(e => e.ContasPRUuid)
+                      .OnDelete(DeleteBehavior.SetNull);
+            });
+
+            modelBuilder.Entity<PedidoVendaItem>(entity =>
+            {
+                entity.ToTable("pedidos_venda_itens");
+                entity.HasKey(e => e.PedidoVendaItemUuid);
+                entity.Property(e => e.Quantidade).HasColumnType("decimal(12,3)");
+                entity.Property(e => e.ValorVenda).HasColumnType("decimal(12,2)");
+                entity.Property(e => e.Descontos).HasColumnType("decimal(12,2)");
+                entity.Property(e => e.Acrescimos).HasColumnType("decimal(12,2)");
+                entity.Property(e => e.ValorLiquido).HasColumnType("decimal(12,2)");
+
+                entity.HasIndex(e => e.PedidoVendaUuid);
+                entity.HasIndex(e => e.ProdutoUuid);
+
+                entity.HasOne(e => e.PedidoVenda)
+                      .WithMany(p => p.Itens)
+                      .HasForeignKey(e => e.PedidoVendaUuid)
+                      .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(e => e.Produto)
+                      .WithMany()
+                      .HasForeignKey(e => e.ProdutoUuid)
+                      .OnDelete(DeleteBehavior.Restrict);
             });
         }
     }

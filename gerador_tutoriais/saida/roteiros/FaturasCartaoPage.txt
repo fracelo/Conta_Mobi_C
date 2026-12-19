@@ -1,0 +1,7 @@
+Seja bem-vindo ao tutorial do sistema Conta Mobi. Hoje vamos conhecer a tela de Faturas de Cartões de Crédito, responsável por organizar o acompanhamento e o pagamento dos seus gastos mensais.
+
+No topo da tela, você encontra os cartões disponíveis e pode alternar a exibição entre faturas atuais, atrasadas, futuras ou pagas através dos filtros rápidos. Logo abaixo, os cards de resumo mostram os valores totais em aberto, os montantes em atraso e o que já foi quitado no período selecionado.
+
+Para agilizar o seu dia a dia, a tecla F6 permite imprimir ou gerar um relatório em PDF de forma imediata com as faturas exibidas na lista.
+
+Ao gerenciar uma fatura, você conta com duas ações principais. Na consulta de detalhes, é possível conferir todos os lançamentos individuais, datas, categorias e valores que compõem o fechamento. Já na tela de pagamento, você seleciona a forma de quitação, escolhe a conta corrente de débito e define a data da operação para manter seu fluxo financeiro sempre em dia.

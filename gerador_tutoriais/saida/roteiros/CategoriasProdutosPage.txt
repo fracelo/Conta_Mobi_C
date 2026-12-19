@@ -1,0 +1,7 @@
+Olá e seja bem-vindo ao tutorial do sistema Conta Mobi. Hoje vamos aprender a gerenciar as categorias de produtos de forma rápida e prática.
+
+A tela de categorias de produtos serve para organizar o seu catálogo de mercadorias em grupos, facilitando o controle do estoque e as buscas no dia a dia. No topo da tela, você encontra uma barra de pesquisa onde basta digitar parte do nome para filtrar os registros instantaneamente. Ao lado, o botão de inserção permite cadastrar uma nova categoria, e o botão de busca atualiza a lista se necessário.
+
+Abaixo da busca, a listagem exibe todas as categorias cadastradas em formato de tabela, mostrando a descrição de cada grupo e os botões de ação para editar ou excluir diretamente na linha. Se preferir usar o teclado, a tecla F2 abre a janela para criar uma nova categoria, a tecla F3 atualiza a lista de registros, e você também pode dar um duplo clique na linha ou pressionar enter para editar uma categoria já existente, além de usar a tecla delete para realizar a exclusão.
+
+Ao clicar em inserir ou editar, uma janela é aberta na tela. Nela, você precisa preencher apenas o campo obrigatório de descrição da categoria, informando um nome claro como cosméticos ou consumo, e em seguida clicar no botão salvar para gravar as alterações ou cancelar caso desista da operação.

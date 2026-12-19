@@ -1,0 +1,7 @@
+Seja bem-vindo ao tutorial do Conta Mobi. Hoje vamos conhecer a tela de cadastro de entidades, que serve para gerenciar todos os clientes, fornecedores, parceiros, funcionários e contatos do seu negócio, sejam pessoas físicas ou jurídicas.
+
+No topo da tela, você encontra o botão para cadastrar uma nova entidade e atalhos rápidos como a tecla F2. Logo abaixo, a área de filtros permite buscar registros digitando o nome, razão social, documento ou cidade, além de refinar a listagem por classificação e tipo de pessoa.
+
+A tabela principal exibe todas as entidades cadastradas com suas respectivas informações e um botão de ação para edição rápida em cada linha. Você também pode editar um registro selecionado pressionando a tecla enter ou dando um duplo clique na lista.
+
+Ao clicar em novo ou editar, uma janela é aberta para você preencher os dados completos do contato. Nela, você define se é cliente ou fornecedor, escolhe entre pessoa física ou jurídica, informa o nome ou razão social, documentos como CPF ou CNPJ, e endereço completo com suporte a busca automática por CEP. É tudo muito rápido e prático para manter sua gestão organizada.

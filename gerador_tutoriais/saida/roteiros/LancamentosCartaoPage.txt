@@ -1,0 +1,7 @@
+Seja bem-vindo ao tutorial da tela de lançamentos em cartões de crédito no Conta Mobi. Esta ferramenta foi desenhada para facilitar o registro de suas compras à vista ou parceladas, calculando e alocando automaticamente os valores na fatura aberta correspondente ou na próxima disponível.
+
+No topo da janela, você visualiza cartões de resumo com o limite total ativo, o limite utilizado, o saldo disponível e o total filtrado na tela. Logo abaixo, a barra de filtros permite refinar a exibição por cartão específico, competência da fatura ou por termos de busca em descrições, categorias e favorecidos.
+
+Para adicionar um novo gasto, basta clicar no botão de inclusão ou pressionar a tecla F2. Na janela que se abre, você preenche os dados essenciais da compra, como o cartão, a data, a categoria, o valor e, se for o caso, o número de parcelas. O sistema trata do fracionamento de forma automática.
+
+Você também pode emitir relatórios detalhados em formato PDF a qualquer momento pressionando a tecla F6. Utilize a grade central para conferir o status de cada lançamento e gerenciar suas finanças com total praticidade e controle.

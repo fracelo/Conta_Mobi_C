@@ -1,0 +1,5 @@
+Bem-vindo ao tutorial do Conta Mobi. Hoje vamos conhecer a tela de cadastro de bancos, onde você gerencia as instituições financeiras utilizadas no sistema.
+
+No topo da tela, utilize a barra de busca para localizar rapidamente um banco digitando o código, nome ou apelido. Logo ao lado, você encontra o botão para inserir um novo registro. A tabela central exibe todos os bancos cadastrados, mostrando o código, nome, apelido, status e as opções de alteração.
+
+Para incluir um novo banco ou editar um já existente, basta clicar no botão correspondente ou dar um duplo clique na linha desejada. Na janela que se abre, você preenche o código de compensação, o nome oficial do banco, o apelido para facilitar a identificação e define se o cadastro está ativo. Para finalizar, utilize os botões na parte inferior ou pressione a tecla correspondente para salvar as alterações ou cancelar a operação.

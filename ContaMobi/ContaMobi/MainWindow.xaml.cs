@@ -49,6 +49,7 @@ namespace ContaMobi
 
             AtualizarDatasFiltroContasPR();
             AtualizarDatasFiltroGraficos();
+            AtualizarDatasFiltroVendas();
             _telaInicializada = true;
 
             CarregarResumoInicial();
@@ -173,6 +174,7 @@ namespace ContaMobi
             CarregarGraficosContasPR();
             CarregarGraficosMovimentacao();
             CarregarGraficosOrcamentoAno();
+            CarregarBlocoAnaliseVendas();
         }
 
         #region Bloco 1: Saldo por Conta Corrente e Faturas de Cartões
@@ -499,6 +501,141 @@ namespace ContaMobi
 
         #endregion
 
+        #region Bloco 5: Análise de Pedidos, Custos e Resultado do Período
+
+        private void AtualizarDatasFiltroVendas()
+        {
+            if (CboPeriodoVendas == null || TxtDataIniVendas == null || TxtDataFimVendas == null)
+                return;
+
+            string tag = (CboPeriodoVendas.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "MES_ATUAL";
+            DateTime hoje = DateTime.Today;
+
+            _formatandoDataGrafico = true;
+
+            if (tag == "MES_ATUAL")
+            {
+                DateTime ini = new DateTime(hoje.Year, hoje.Month, 1);
+                DateTime fim = ini.AddMonths(1).AddDays(-1);
+                TxtDataIniVendas.IsEnabled = false;
+                TxtDataFimVendas.IsEnabled = false;
+                TxtDataIniVendas.Text = ini.ToString("dd/MM/yyyy");
+                TxtDataFimVendas.Text = fim.ToString("dd/MM/yyyy");
+            }
+            else if (tag == "MES_PASSADO")
+            {
+                DateTime mesAnterior = hoje.AddMonths(-1);
+                DateTime ini = new DateTime(mesAnterior.Year, mesAnterior.Month, 1);
+                DateTime fim = ini.AddMonths(1).AddDays(-1);
+                TxtDataIniVendas.IsEnabled = false;
+                TxtDataFimVendas.IsEnabled = false;
+                TxtDataIniVendas.Text = ini.ToString("dd/MM/yyyy");
+                TxtDataFimVendas.Text = fim.ToString("dd/MM/yyyy");
+            }
+            else
+            {
+                TxtDataIniVendas.IsEnabled = true;
+                TxtDataFimVendas.IsEnabled = true;
+                if (string.IsNullOrWhiteSpace(TxtDataIniVendas.Text))
+                    TxtDataIniVendas.Text = new DateTime(hoje.Year, hoje.Month, 1).ToString("dd/MM/yyyy");
+                if (string.IsNullOrWhiteSpace(TxtDataFimVendas.Text))
+                    TxtDataFimVendas.Text = hoje.ToString("dd/MM/yyyy");
+            }
+
+            _formatandoDataGrafico = false;
+        }
+
+        private void CarregarBlocoAnaliseVendas()
+        {
+            if (TxtDataIniVendas == null || TxtDataFimVendas == null)
+                return;
+
+            try
+            {
+                DateTime hoje = DateTime.Today;
+                DateTime inicioMes = new DateTime(hoje.Year, hoje.Month, 1);
+                DateTime fimMes = inicioMes.AddMonths(1).AddDays(-1);
+
+                if (!DateTime.TryParseExact(TxtDataIniVendas.Text.Trim(), "dd/MM/yyyy", _cultura, DateTimeStyles.None, out DateTime dtIni))
+                    dtIni = inicioMes;
+
+                if (!DateTime.TryParseExact(TxtDataFimVendas.Text.Trim(), "dd/MM/yyyy", _cultura, DateTimeStyles.None, out DateTime dtFim))
+                    dtFim = fimMes;
+
+                if (dtFim < dtIni)
+                    dtFim = dtIni;
+
+                var resumo = DashboardVendasService.ObterAnalisePeriodo(dtIni, dtFim);
+
+                TxtDashVendasSubtitulo.Text =
+                    $"Período: {resumo.DataInicio:dd/MM/yyyy} até {resumo.DataFim:dd/MM/yyyy}  |  " +
+                    $"Pedidos: {resumo.QuantidadePedidos}  |  Unidades vendidas: {resumo.TotalItensVendidos:N0}";
+
+                TxtDashVendaBruta.Text = resumo.TotalVendaBruta.ToString("C2", _cultura);
+                TxtDashQtdPedidos.Text = $"{resumo.QuantidadePedidos} pedido(s)";
+                TxtDashTotalDescontos.Text = resumo.TotalDescontos.ToString("C2", _cultura);
+                TxtDashLiquidoVendas.Text = resumo.TotalLiquidoVendas.ToString("C2", _cultura);
+                TxtDashLiquidoDetalhe.Text =
+                    $"Recebido: {resumo.TotalLiquidoJaRecebido.ToString("C2", _cultura)} | " +
+                    $"Aberto: {resumo.TotalLiquidoAReceber.ToString("C2", _cultura)}";
+
+                TxtDashDespesaAds.Text = resumo.TotalDespesaAds.ToString("C2", _cultura);
+                TxtDashDespesaAdsDetalhe.Text = resumo.QuantidadeLancamentosAds > 0
+                    ? $"EMPRESA -> Recarga ADS ({resumo.QuantidadeLancamentosAds} lanç.)"
+                    : "EMPRESA -> Recarga ADS";
+
+                TxtDashCustoProdutos.Text = resumo.TotalCustoProdutos.ToString("C2", _cultura);
+
+                if (resumo.ProdutosSemCustoCadastrado > 0)
+                {
+                    TxtDashAvisoSemCusto.Text = $"[!] {resumo.ProdutosSemCustoCadastrado} item(ns) sem Vlr. Compra";
+                    TxtDashAvisoSemCusto.Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 170, 0));
+                }
+                else
+                {
+                    TxtDashAvisoSemCusto.Text = "Baseado no Vlr. Compra";
+                    TxtDashAvisoSemCusto.Foreground = new SolidColorBrush(Color.FromArgb(255, 136, 204, 153));
+                }
+
+                TxtDashResultadoVendas.Text = resumo.ResultadoVendas.ToString("C2", _cultura);
+                TxtDashMargemVendas.Text = $"Margem sobre líquido: {resumo.MargemPercentual:N1}%";
+
+                var corResultado = resumo.ResultadoVendas >= 0m
+                    ? Color.FromArgb(255, 0, 255, 102)
+                    : Color.FromArgb(255, 255, 85, 85);
+
+                var brushResultado = new SolidColorBrush(corResultado);
+                TxtDashResultadoVendas.Foreground = brushResultado;
+                BorderDashResultado.BorderBrush = brushResultado;
+
+                ListaDashItensMaisVendidos.ItemsSource = resumo.ItensMaisVendidos;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[ERRO BLOCO ANALISE VENDAS]: {ex.Message}");
+            }
+        }
+
+        private void CboPeriodoVendas_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!_telaInicializada) return;
+
+            AtualizarDatasFiltroVendas();
+
+            string tag = (CboPeriodoVendas.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "MES_ATUAL";
+            if (tag != "PERSONALIZADO")
+            {
+                CarregarBlocoAnaliseVendas();
+            }
+        }
+
+        private void BtnFiltrarVendas_Click(object sender, RoutedEventArgs e)
+        {
+            CarregarBlocoAnaliseVendas();
+        }
+
+        #endregion
+
         private void TxtDataGrafico_TextChanged(object sender, TextChangedEventArgs e)
         {
             if (_formatandoDataGrafico || sender is not TextBox tb) return;
@@ -530,7 +667,19 @@ namespace ContaMobi
             MainContentFrame.BackStack.Clear();
         }
 
-        private void MenuButton_Click(object sender, RoutedEventArgs e)
+        private async Task MostrarModuloEmConstrucaoAsync(string nomeModulo)
+        {
+            var aviso = new ContentDialog
+            {
+                Title = "MODULO EM DESENVOLVIMENTO",
+                Content = $"A tela \"{nomeModulo}\" do módulo de Operações ainda será implementada.",
+                CloseButtonText = "OK",
+                XamlRoot = this.Content.XamlRoot
+            };
+            await aviso.ShowAsync();
+        }
+
+        private async void MenuButton_Click(object sender, RoutedEventArgs e)
         {
             if (sender is Button btn && btn.Tag is string modulo)
             {
@@ -600,6 +749,36 @@ namespace ContaMobi
                 {
                     TxtModuloAtual.Text = "> MODULO: FLUXO DE CAIXA PROJETADO";
                     NavegarModuloMenu(typeof(FluxoCaixaPage));
+                }
+                else if (modulo == "OP_PRODUTOS" || modulo == "PRODUTOS")
+                {
+                    TxtModuloAtual.Text = "> MODULO: OPERACOES / PRODUTOS";
+                    NavegarModuloMenu(typeof(ProdutosPage));
+                }
+                else if (modulo == "OP_CATEGORIAS_PRODUTOS")
+                {
+                    TxtModuloAtual.Text = "> MODULO: OPERACOES / CATEGORIAS DE PRODUTOS";
+                    NavegarModuloMenu(typeof(CategoriasProdutosPage));
+                }
+                else if (modulo == "OP_ESTOQUE")
+                {
+                    TxtModuloAtual.Text = "> MODULO: OPERACOES / ESTOQUE";
+                    await MostrarModuloEmConstrucaoAsync("Estoque");
+                }
+                else if (modulo == "OP_PEDIDOS_COMPRA")
+                {
+                    TxtModuloAtual.Text = "> MODULO: OPERACOES / PEDIDOS DE COMPRA";
+                    await MostrarModuloEmConstrucaoAsync("Pedidos de Compra");
+                }
+                else if (modulo == "OP_PEDIDOS_VENDA")
+                {
+                    TxtModuloAtual.Text = "> MODULO: OPERACOES / PEDIDOS DE VENDA";
+                    NavegarModuloMenu(typeof(PedidosVendaPage));
+                }
+                else if (modulo == "OP_FRENTE_CAIXA")
+                {
+                    TxtModuloAtual.Text = "> MODULO: OPERACOES / FRENTE DE CAIXA";
+                    await MostrarModuloEmConstrucaoAsync("Frente de Caixa");
                 }
                 else if (modulo == "SOBRE")
                 {

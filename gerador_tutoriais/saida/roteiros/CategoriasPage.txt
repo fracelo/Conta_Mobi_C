@@ -1,0 +1,7 @@
+Seja bem-vindo ao tutorial do sistema Conta Mobi. Hoje vamos conhecer a tela de cadastro de categorias, responsável por organizar todo o seu plano de contas financeiro em uma estrutura hierárquica dividida entre grupos principais e subcategorias.
+
+No topo da tela, você encontra o cabeçalho com o botão de nova categoria, que também pode ser acionado rapidamente pressionando a tecla F2. Logo abaixo, a barra de filtros permite buscar pelo nome da categoria ou filtrar os registros por receitas ou despesas, facilitando a localização de qualquer item. Para aplicar o filtro rapidamente, utilize o botão filtrar ou a tecla F3.
+
+A listagem central exibe todas as categorias de forma organizada, mostrando a descrição, o tipo, o nível hierárquico e se o item aceita lançamentos financeiros diretos. Para cada linha, estão disponíveis botões para editar ou excluir a categoria com facilidade.
+
+Ao clicar para incluir ou editar uma categoria, uma nova janela se abre. Nela, você define se o registro é uma receita ou despesa. Se você deixar o campo de categoria superior vazio, o sistema criará um grupo principal de primeiro nível. Caso selecione uma categoria pai, o sistema criará automaticamente uma subcategoria vinculada. Basta preencher a descrição desejada e salvar as alterações utilizando a tecla F10 ou o botão correspondente.

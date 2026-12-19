@@ -1,0 +1,9 @@
+Sejam bem-vindos ao tutorial do sistema Conta Mobi. Hoje vamos conhecer a tela de Contas a Pagar e a Receber, responsável por todo o controle financeiro de vencimentos, multas, juros e baixas de títulos.
+
+No topo da tela, você encontra os botões de ação rápida. O botão de incluir título permite cadastrar um novo lançamento utilizando a tecla F2. Já o botão de relatório em PDF gera um documento completo com as informações da lista, com atalho na tecla F6.
+
+Logo abaixo, a barra de filtros ajuda a organizar a visualização por conta corrente, situação dos títulos como abertos, vencidos ou quitados, e por períodos de vencimento. Você também pode digitar termos na barra de busca para localizar rapidamente descrições, documentos ou entidades, acionando a filtragem com a tecla F3.
+
+Ao clicar em incluir ou editar um título, abre-se uma janela onde você preenche a conta corrente prevista, a data de lançamento, a categoria, a entidade envolvida, a descrição, o número do documento, o valor e as condições de parcelamento. 
+
+Para registrar o pagamento ou recebimento de um título, utilize a janela de baixa. Nela, você confere os dados da parcela, informa a data da operação, ajusta valores de juros, multas ou descontos, seleciona a conta corrente definitiva e confirma a transação para atualizar automaticamente o seu fluxo de caixa.

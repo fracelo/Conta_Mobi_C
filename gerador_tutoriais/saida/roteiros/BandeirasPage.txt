@@ -1,0 +1,7 @@
+Seja bem-vindo ao tutorial do Conta Mobi. Hoje vamos conhecer a tela de gerenciamento de Bandeiras de Cartão, responsável por organizar as marcas dos cartões que você utiliza no dia a dia.
+
+No topo da página, você encontra uma barra de busca onde pode digitar o nome da bandeira para localizá-la rapidamente na lista. Logo ao lado, o botão inserir permite cadastrar uma nova bandeira no sistema. 
+
+Abaixo, a tabela exibe todas as bandeiras cadastradas, mostrando o ícone, a descrição, o status de atividade e um botão para edição individual. Caso prefira, você também pode dar um duplo clique diretamente sobre a linha da bandeira desejada para abrir os detalhes.
+
+Ao clicar em inserir ou editar, uma janela é aberta para você preencher as informações. Nela, você define a descrição da bandeira, como Visa ou Mastercard, envia uma imagem de ícone nos formatos PNG, JPG ou WebP, e marca se a bandeira está ativa ou inativa. Para concluir, basta clicar no botão salvar ou pressionar a tecla F2 no seu teclado.

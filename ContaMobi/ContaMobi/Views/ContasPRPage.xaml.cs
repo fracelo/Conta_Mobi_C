@@ -3,18 +3,23 @@ using ContaMobi.Helpers;
 using ContaMobi.Models;
 using ContaMobi.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.UI;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Windows.Storage.Pickers;
 using Windows.System;
+using Windows.UI;
 using Windows.UI.Core;
 using WinRT.Interop;
 
@@ -25,6 +30,15 @@ namespace ContaMobi.Views
         private readonly CultureInfo _cultura = new("pt-BR");
         private string _tipoModulo = "P"; // "P" = Pagar | "R" = Receber
         private bool _formatandoData = false;
+
+        // Ordenação padrão: Data de Vencimento crescente
+        private bool _ordenarPorCadastro = false; // false = Vencimento (padrão) | true = Data Lançamento
+        private bool _ordenacaoAscendente = true; // true = ▲ | false = ▼
+        private List<ContaPR> _registrosAtualizados = new();
+
+        private static readonly SolidColorBrush _corAtiva = new(Color.FromArgb(255, 0, 255, 102));      // #00FF66
+        private static readonly SolidColorBrush _corInativa = new(Color.FromArgb(255, 0, 85, 34));      // #005522
+        private static readonly SolidColorBrush _corHeaderInativo = new(Color.FromArgb(255, 0, 170, 68)); // #00AA44
 
         // Controle do Easter Egg (importação Shopee XLSX)
         private int _cliquesEasterEgg = 0;
@@ -51,6 +65,7 @@ namespace ContaMobi.Views
                 AplicarTitulosModulo();
                 CarregarComboContas();
                 AtualizarDatasPorPeriodo();
+                AtualizarVisualOrdenacao();
                 CarregarTitulos();
             };
         }
@@ -128,13 +143,22 @@ namespace ContaMobi.Views
             if (TxtDataInicio == null || TxtDataFim == null || CboFiltroPeriodo == null)
                 return;
 
-            string tagPeriodo = (CboFiltroPeriodo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "MES";
+            string tagPeriodo = (CboFiltroPeriodo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "ATRASADOS_60";
             DateTime hoje = DateTime.Today;
 
-            if (tagPeriodo == "HOJE")
+            if (tagPeriodo == "ATRASADOS_60")
             {
                 TxtDataInicio.IsEnabled = false;
                 TxtDataFim.IsEnabled = false;
+                TxtDataInicio.PlaceholderText = "Atrasados";
+                TxtDataInicio.Text = string.Empty;
+                TxtDataFim.Text = hoje.AddDays(60).ToString("dd/MM/yyyy");
+            }
+            else if (tagPeriodo == "HOJE")
+            {
+                TxtDataInicio.IsEnabled = false;
+                TxtDataFim.IsEnabled = false;
+                TxtDataInicio.PlaceholderText = "dd/mm/aaaa";
                 TxtDataInicio.Text = hoje.ToString("dd/MM/yyyy");
                 TxtDataFim.Text = hoje.ToString("dd/MM/yyyy");
             }
@@ -146,6 +170,7 @@ namespace ContaMobi.Views
 
                 TxtDataInicio.IsEnabled = false;
                 TxtDataFim.IsEnabled = false;
+                TxtDataInicio.PlaceholderText = "dd/mm/aaaa";
                 TxtDataInicio.Text = inicioSemana.ToString("dd/MM/yyyy");
                 TxtDataFim.Text = fimSemana.ToString("dd/MM/yyyy");
             }
@@ -156,6 +181,7 @@ namespace ContaMobi.Views
 
                 TxtDataInicio.IsEnabled = false;
                 TxtDataFim.IsEnabled = false;
+                TxtDataInicio.PlaceholderText = "dd/mm/aaaa";
                 TxtDataInicio.Text = inicioMes.ToString("dd/MM/yyyy");
                 TxtDataFim.Text = fimMes.ToString("dd/MM/yyyy");
             }
@@ -163,6 +189,7 @@ namespace ContaMobi.Views
             {
                 TxtDataInicio.IsEnabled = true;
                 TxtDataFim.IsEnabled = true;
+                TxtDataInicio.PlaceholderText = "dd/mm/aaaa";
             }
         }
 
@@ -171,11 +198,26 @@ namespace ContaMobi.Views
             if (!this.IsLoaded || ListaContasPR == null)
                 return;
 
-            if (!DateTime.TryParseExact(TxtDataInicio.Text.Trim(), "dd/MM/yyyy", _cultura, DateTimeStyles.None, out DateTime dtIni))
-                dtIni = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+            string tagPeriodo = (CboFiltroPeriodo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "ATRASADOS_60";
+            DateTime hoje = DateTime.Today;
 
-            if (!DateTime.TryParseExact(TxtDataFim.Text.Trim(), "dd/MM/yyyy", _cultura, DateTimeStyles.None, out DateTime dtFim))
-                dtFim = dtIni.AddMonths(1).AddDays(-1);
+            DateTime dtIni;
+            DateTime dtFim;
+
+            if (tagPeriodo == "ATRASADOS_60")
+            {
+                dtIni = new DateTime(2000, 1, 1);
+                if (!DateTime.TryParseExact(TxtDataFim.Text.Trim(), "dd/MM/yyyy", _cultura, DateTimeStyles.None, out dtFim))
+                    dtFim = hoje.AddDays(60);
+            }
+            else
+            {
+                if (!DateTime.TryParseExact(TxtDataInicio.Text.Trim(), "dd/MM/yyyy", _cultura, DateTimeStyles.None, out dtIni))
+                    dtIni = new DateTime(hoje.Year, hoje.Month, 1);
+
+                if (!DateTime.TryParseExact(TxtDataFim.Text.Trim(), "dd/MM/yyyy", _cultura, DateTimeStyles.None, out dtFim))
+                    dtFim = dtIni.AddMonths(1).AddDays(-1);
+            }
 
             string? contaUuid = (CboFiltroConta.SelectedItem as ComboBoxItem)?.Tag?.ToString();
             string status = (CboFiltroStatus.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "TODOS";
@@ -185,16 +227,163 @@ namespace ContaMobi.Views
             {
                 var resumo = ContasPRService.ListarContas(_tipoModulo, dtIni, dtFim, status, contaUuid, busca);
 
-                ListaContasPR.ItemsSource = resumo.Registros;
-                TxtTotalRegistros.Text = $"REGISTROS: {resumo.Registros.Count}";
+                IEnumerable<ContaPR> filtrados = resumo.Registros;
+
+                // No modo "Atrasados + 60 dias" com situação "Todos", traz todos os atrasados em aberto
+                // + todos os títulos (abertos ou quitados) com vencimento de hoje até +60 dias
+                if (tagPeriodo == "ATRASADOS_60" && status == "TODOS")
+                {
+                    filtrados = filtrados.Where(c => c.DataVencimento.Date >= hoje || !c.EstaQuitado);
+                }
+
+                _registrosAtualizados = OrdenarRegistros(filtrados);
+                ListaContasPR.ItemsSource = _registrosAtualizados;
+
+                string criterio = _ordenarPorCadastro ? "DATA LANC." : "VENCIMENTO";
+                string direcao = _ordenacaoAscendente ? "▲" : "▼";
+                TxtTotalRegistros.Text = $"REGISTROS: {_registrosAtualizados.Count} | ORDEM: {criterio} {direcao}";
+
+                decimal totalEmAberto = _registrosAtualizados
+                    .Where(c => !c.EstaQuitado)
+                    .Sum(c => c.Valor);
+
+                decimal totalQuitado = _registrosAtualizados
+                    .Where(c => c.EstaQuitado)
+                    .Sum(c => c.ValorPago > 0m ? c.ValorPago : c.Valor);
 
                 string rotuloQuitado = _tipoModulo == "R" ? "Total Recebido" : "Total Pago";
-                TxtTotalEmAberto.Text = $"Em Aberto..: {resumo.TotalEmAberto.ToString("C2", _cultura)}";
-                TxtTotalQuitado.Text = $"{rotuloQuitado}..: {resumo.TotalQuitado.ToString("C2", _cultura)}";
+                TxtTotalEmAberto.Text = $"Em Aberto..: {totalEmAberto.ToString("C2", _cultura)}";
+                TxtTotalQuitado.Text = $"{rotuloQuitado}..: {totalQuitado.ToString("C2", _cultura)}";
             }
             catch (Exception ex)
             {
                 TxtTotalRegistros.Text = $"ERRO: {ex.Message}";
+            }
+        }
+
+        private List<ContaPR> OrdenarRegistros(IEnumerable<ContaPR> origem)
+        {
+            if (_ordenarPorCadastro)
+            {
+                return _ordenacaoAscendente
+                    ? origem.OrderBy(c => c.DataLancamento.Date)
+                            .ThenBy(c => c.DataVencimento.Date)
+                            .ThenBy(c => c.Descricao)
+                            .ToList()
+                    : origem.OrderByDescending(c => c.DataLancamento.Date)
+                            .ThenByDescending(c => c.DataVencimento.Date)
+                            .ThenBy(c => c.Descricao)
+                            .ToList();
+            }
+
+            return _ordenacaoAscendente
+                ? origem.OrderBy(c => c.DataVencimento.Date)
+                        .ThenBy(c => c.DataLancamento.Date)
+                        .ThenBy(c => c.Descricao)
+                        .ToList()
+                : origem.OrderByDescending(c => c.DataVencimento.Date)
+                        .ThenByDescending(c => c.DataLancamento.Date)
+                        .ThenBy(c => c.Descricao)
+                        .ToList();
+        }
+
+        private void DefinirOrdenacao(bool porCadastro, bool ascendente)
+        {
+            _ordenarPorCadastro = porCadastro;
+            _ordenacaoAscendente = ascendente;
+            AtualizarVisualOrdenacao();
+
+            _registrosAtualizados = OrdenarRegistros(_registrosAtualizados);
+            ListaContasPR.ItemsSource = null;
+            ListaContasPR.ItemsSource = _registrosAtualizados;
+
+            string criterio = _ordenarPorCadastro ? "DATA LANC." : "VENCIMENTO";
+            string direcao = _ordenacaoAscendente ? "▲" : "▼";
+            TxtTotalRegistros.Text = $"REGISTROS: {_registrosAtualizados.Count} | ORDEM: {criterio} {direcao}";
+        }
+
+        private void AtualizarVisualOrdenacao()
+        {
+            if (BtnOrdCadastroAsc == null || BtnOrdVencimentoAsc == null)
+                return;
+
+            TxtHeaderCadastro.Foreground = _ordenarPorCadastro ? _corAtiva : _corHeaderInativo;
+            TxtHeaderVencimento.Foreground = !_ordenarPorCadastro ? _corAtiva : _corHeaderInativo;
+
+            BtnOrdCadastroAsc.Foreground = (_ordenarPorCadastro && _ordenacaoAscendente) ? _corAtiva : _corInativa;
+            BtnOrdCadastroDesc.Foreground = (_ordenarPorCadastro && !_ordenacaoAscendente) ? _corAtiva : _corInativa;
+            BtnOrdVencimentoAsc.Foreground = (!_ordenarPorCadastro && _ordenacaoAscendente) ? _corAtiva : _corInativa;
+            BtnOrdVencimentoDesc.Foreground = (!_ordenarPorCadastro && !_ordenacaoAscendente) ? _corAtiva : _corInativa;
+        }
+
+        private void TxtHeaderCadastro_Tapped(object sender, TappedRoutedEventArgs e)
+        {
+            bool novaDirecao = _ordenarPorCadastro ? !_ordenacaoAscendente : true;
+            DefinirOrdenacao(porCadastro: true, ascendente: novaDirecao);
+        }
+
+        private void TxtHeaderVencimento_Tapped(object sender, TappedRoutedEventArgs e)
+        {
+            bool novaDirecao = !_ordenarPorCadastro ? !_ordenacaoAscendente : true;
+            DefinirOrdenacao(porCadastro: false, ascendente: novaDirecao);
+        }
+
+        private void BtnOrdCadastroAsc_Click(object sender, RoutedEventArgs e) => DefinirOrdenacao(porCadastro: true, ascendente: true);
+        private void BtnOrdCadastroDesc_Click(object sender, RoutedEventArgs e) => DefinirOrdenacao(porCadastro: true, ascendente: false);
+        private void BtnOrdVencimentoAsc_Click(object sender, RoutedEventArgs e) => DefinirOrdenacao(porCadastro: false, ascendente: true);
+        private void BtnOrdVencimentoDesc_Click(object sender, RoutedEventArgs e) => DefinirOrdenacao(porCadastro: false, ascendente: false);
+
+        private async void BtnRelatorioPdf_Click(object sender, RoutedEventArgs e)
+        {
+            await GerarRelatorioPdfAsync();
+        }
+
+        private async Task GerarRelatorioPdfAsync()
+        {
+            try
+            {
+                if (_registrosAtualizados.Count == 0)
+                {
+                    var vazio = new ContentDialog
+                    {
+                        Title = "RELATORIO VAZIO",
+                        Content = "Não há registros filtrados para gerar o relatório.",
+                        CloseButtonText = "OK",
+                        XamlRoot = this.XamlRoot
+                    };
+                    await vazio.ShowAsync();
+                    return;
+                }
+
+                string contaSelecionada = (CboFiltroConta.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "TODAS AS CONTAS";
+                string situacaoSelecionada = (CboFiltroStatus.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Todos";
+                string iniTexto = TxtDataInicio.Text.Trim();
+                string fimTexto = TxtDataFim.Text.Trim();
+                string periodoTexto = string.IsNullOrWhiteSpace(iniTexto)
+                    ? $"Atrasados ate {fimTexto}"
+                    : $"{iniTexto} a {fimTexto}";
+
+                string caminhoPdf = RelatorioContasPRPdfService.GerarRelatorioAgrupadoPorData(
+                    _registrosAtualizados,
+                    _tipoModulo,
+                    _ordenarPorCadastro,
+                    _ordenacaoAscendente,
+                    periodoTexto,
+                    contaSelecionada,
+                    situacaoSelecionada);
+
+                Process.Start(new ProcessStartInfo(caminhoPdf) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                var erro = new ContentDialog
+                {
+                    Title = "ERRO AO GERAR RELATORIO",
+                    Content = ex.Message,
+                    CloseButtonText = "OK",
+                    XamlRoot = this.XamlRoot
+                };
+                await erro.ShowAsync();
             }
         }
 
@@ -219,6 +408,13 @@ namespace ContaMobi.Views
 
         private async void Page_KeyDown(object sender, KeyRoutedEventArgs e)
         {
+            if (e.Key == VirtualKey.F6)
+            {
+                e.Handled = true;
+                await GerarRelatorioPdfAsync();
+                return;
+            }
+
             if (_tipoModulo != "R")
                 return;
 
